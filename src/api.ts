@@ -1,0 +1,182 @@
+import type {
+  AskResponse,
+  BallEvent,
+  ChatMessage,
+  HealthInfo,
+  InningsSummary,
+  LeaderboardEntry,
+  MatchSummary,
+  PredictionRecord,
+  Scorecard,
+  User,
+} from './types';
+
+const TOKEN_KEY = 'krikbuzz_token';
+const USER_KEY = 'krikbuzz_user';
+
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeAuth(token: string, user: User): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // ignore storage quota issues
+  }
+}
+
+export function clearAuth(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  data: Record<string, unknown>;
+
+  constructor(message: string, status: number, data: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(path, { ...options, headers });
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    // non-json response
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data.error === 'string'
+        ? data.error
+        : `Request failed with status ${res.status}`;
+    throw new ApiError(msg, res.status, data);
+  }
+  return data as T;
+}
+
+export const api = {
+  health: () => request<HealthInfo>('/api/health'),
+
+  signup: (payload: { email: string; password: string; name: string }) =>
+    request<{ token: string; user: User }>('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  login: (payload: { email: string; password: string }) =>
+    request<{ token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  me: () => request<{ user: User }>('/api/auth/me'),
+
+  getMatches: () => request<{ matches: MatchSummary[] }>('/api/matches'),
+
+  getMatch: (matchId: string) =>
+    request<{ match: Scorecard; inningsSummaries: InningsSummary[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}`
+    ),
+
+  getBallsSince: (matchId: string, since: number) =>
+    request<{ balls: BallEvent[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}`
+    ),
+
+  placePrediction: (
+    matchId: string,
+    payload: { innings: number; over: number; bucket: '0-5' | '6-10' | '11+' }
+  ) =>
+    request<{ prediction: PredictionRecord }>(
+      `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  getMyPredictions: (matchId: string) =>
+    request<{ predictions: PredictionRecord[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/predictions/me`
+    ),
+
+  getLeaderboard: (matchId: string) =>
+    request<{ leaderboard: LeaderboardEntry[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/leaderboard`
+    ),
+
+  getChat: (matchId: string, limit = 50) =>
+    request<{ messages: ChatMessage[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/chat?limit=${limit}`
+    ),
+
+  postChat: (matchId: string, text: string) =>
+    request<{ message: ChatMessage; rateLimitRemaining: number }>(
+      `/api/matches/${encodeURIComponent(matchId)}/chat`,
+      { method: 'POST', body: JSON.stringify({ text }) }
+    ),
+
+  askMatch: (matchId: string, question: string) =>
+    request<AskResponse>(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    }),
+
+  simulate: (
+    matchId: string,
+    payload: { outcome?: string; count?: number; reset?: boolean; paused?: boolean }
+  ) =>
+    request<{ ball?: BallEvent; balls?: BallEvent[]; scorecard?: Scorecard; paused?: boolean; reset?: boolean }>(
+      `/api/matches/${encodeURIComponent(matchId)}/simulate`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+};
+
+// Offline scorecard cache helpers (Bonus PWA requirement)
+export function cacheOfflineScorecard(matchId: string, scorecard: Scorecard): void {
+  try {
+    localStorage.setItem(`krikbuzz_offline_scorecard_${matchId}`, JSON.stringify(scorecard));
+  } catch {
+    // ignore
+  }
+}
+
+export function getOfflineScorecard(matchId: string): Scorecard | null {
+  try {
+    const raw = localStorage.getItem(`krikbuzz_offline_scorecard_${matchId}`);
+    return raw ? (JSON.parse(raw) as Scorecard) : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-obsidian: #090d16;
+  --color-slate-card: #111827;
+  --color-slate-hairline: #1f2937;
+  --color-emerald-live: #10b981;
+  --color-emerald-glow: #4edea3;
+  --color-amber-gold: #f59e0b;
+  --color-crimson-wkt: #ef4444;
+}
+
+:root {
+  color-scheme: dark;
+  --canvas: #090d16;
+  --surface: #111827;
+  --border: #1f2937;
+  --emerald: #10b981;
+  --gold: #f59e0b;
+  --crimson: #ef4444;
+}
+
+html,
+body {
+  background-color: #090d16;
+  color: #f9fafb;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-bar {
+  background: rgba(17, 24, 39, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.stadium-glow {
+  background-image:
+    radial-gradient(650px 300px at 15% -5%, rgba(16, 185, 129, 0.14), transparent 70%),
+    radial-gradient(500px 260px at 90% 0%, rgba(245, 158, 11, 0.09), transparent 70%),
+    radial-gradient(450px 240px at 50% 100%, rgba(239, 68, 68, 0.05), transparent 75%);
+}
+
+@keyframes ballPop {
+  0% {
+    transform: translateY(-6px) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes scoreFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes wicketFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 22px rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes boundaryFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 20px rgba(245, 158, 11, 0);
+  }
+}
+
+.animate-ball-pop {
+  animation: ballPop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-score-flash {
+  animation: scoreFlash 700ms ease-out;
+}
+
+.animate-wicket-flash {
+  animation: wicketFlash 900ms ease-out;
+}
+
+.animate-boundary-flash {
+  animation: boundaryFlash 800ms ease-out;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2937;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #374151;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Screen-reader only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

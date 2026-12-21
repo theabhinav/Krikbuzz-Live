@@ -1,0 +1,98 @@
+import { EventEmitter } from 'node:events';
+import { createClient } from 'redis';
+import { config } from './config.js';
+
+const CHANNEL_PREFIX = 'krikbuzz:match:';
+
+export class MatchPubSub {
+  constructor() {
+    this.emitter = new EventEmitter();
+    this.emitter.setMaxListeners(1000);
+    this.pubClient = null;
+    this.subClient = null;
+    this.mode = 'local';
+    this.connected = false;
+  }
+
+  async init() {
+    if (!config.redisUrl) {
+      this.mode = 'local';
+      this.connected = true;
+      return;
+    }
+
+    try {
+      this.pubClient = createClient({ url: config.redisUrl });
+      this.subClient = this.pubClient.duplicate();
+
+      this.pubClient.on('error', (err) => {
+        console.warn(`[pubsub:${config.instanceId}] Redis pub error:`, err.message);
+      });
+      this.subClient.on('error', (err) => {
+        console.warn(`[pubsub:${config.instanceId}] Redis sub error:`, err.message);
+      });
+
+      await this.pubClient.connect();
+      await this.subClient.connect();
+
+      await this.subClient.pSubscribe(`${CHANNEL_PREFIX}*`, (raw, channel) => {
+        try {
+          const matchId = channel.slice(CHANNEL_PREFIX.length);
+          const payload = JSON.parse(raw);
+          this.emitter.emit(matchId, payload);
+        } catch (err) {
+          console.warn(`[pubsub:${config.instanceId}] Malformed Redis payload:`, err.message);
+        }
+      });
+
+      this.mode = 'redis';
+      this.connected = true;
+      console.log(`[pubsub:${config.instanceId}] Connected to Redis Pub/Sub at ${config.redisUrl}`);
+    } catch (err) {
+      console.warn(
+        `[pubsub:${config.instanceId}] Redis unavailable (${err.message}); falling back to local in-memory bus.`
+      );
+      this.mode = 'local';
+      this.connected = true;
+    }
+  }
+
+  async publish(matchId, message) {
+    const envelope = {
+      ...message,
+      _instanceId: config.instanceId,
+      _publishedAt: Date.now(),
+    };
+
+    if (this.mode === 'redis' && this.pubClient?.isReady) {
+      await this.pubClient.publish(`${CHANNEL_PREFIX}${matchId}`, JSON.stringify(envelope));
+    } else {
+      this.emitter.emit(matchId, envelope);
+    }
+  }
+
+  subscribe(matchId, handler) {
+    this.emitter.on(matchId, handler);
+    return () => {
+      this.emitter.off(matchId, handler);
+    };
+  }
+
+  getStatus() {
+    return {
+      mode: this.mode,
+      instanceId: config.instanceId,
+      redisConfigured: Boolean(config.redisUrl),
+      connected: this.connected,
+    };
+  }
+
+  async close() {
+    try {
+      if (this.subClient?.isOpen) await this.subClient.quit();
+      if (this.pubClient?.isOpen) await this.pubClient.quit();
+    } catch {
+      // ignore during shutdown
+    }
+  }
+}
