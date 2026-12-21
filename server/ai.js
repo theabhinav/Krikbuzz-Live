@@ -333,8 +333,10 @@ export function deterministicAnswerQuestion(question, facts) {
     if (!ts) {
       return { answer: 'No batting figures are recorded yet.', refused: true, sources: [], mode: 'grounded-engine' };
     }
+    const fourLabel = ts.fours === 1 ? 'four' : 'fours';
+    const sixLabel = ts.sixes === 1 ? 'six' : 'sixes';
     return {
-      answer: `Top scorer: ${ts.name} (${ts.team}, Innings ${ts.innings}) with ${ts.runs} runs off ${ts.balls} balls (${ts.fours} fours, ${ts.sixes} sixes, SR ${ts.strikeRate}).`,
+      answer: `Top scorer: ${ts.name} (${ts.team}, Innings ${ts.innings}) with ${ts.runs} runs off ${ts.balls} balls (${ts.fours} ${fourLabel}, ${ts.sixes} ${sixLabel}, SR ${ts.strikeRate}).`,
       refused: false,
       sources: [`innings:${ts.innings}:batters`, `scorecard:${facts.matchId}`],
       mode: 'grounded-engine',
