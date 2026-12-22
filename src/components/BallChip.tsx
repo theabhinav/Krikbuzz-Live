@@ -10,17 +10,17 @@ export const BallChip: React.FC<BallChipProps> = ({ eventCode, isWicket, size = 
   const code = (eventCode || '0').toUpperCase();
 
   let styleClass =
-    'bg-[#F6F3EC] text-[#334155] border border-[#D8D0BE]';
+    'bg-[var(--kb-surface-muted)] text-[var(--kb-text-secondary)] border border-[var(--kb-border-strong)]';
 
   if (isWicket || code === 'W') {
     styleClass =
-      'bg-[#9E222B] text-white border border-[#7E1820] shadow-[0_2px_8px_rgba(158,34,43,0.32)]';
+      'bg-[#BE123C] text-white border border-[#9F1239] shadow-[0_2px_10px_rgba(190,18,60,0.28)]';
   } else if (code === '6') {
     styleClass =
-      'bg-gradient-to-br from-[#C9A44C] to-[#A6802E] text-white border border-[#8E6C22] shadow-[0_2px_8px_rgba(176,141,59,0.34)]';
+      'bg-[#B45309] dark:bg-[#D97706] text-white border border-[#92400E] dark:border-[#F59E0B]/50 shadow-[0_2px_10px_rgba(180,83,9,0.26)]';
   } else if (code === '4') {
     styleClass =
-      'bg-[#0B3D2E] text-[#F6F3EC] border border-[#082B20] shadow-[0_2px_8px_rgba(11,61,46,0.25)]';
+      'bg-[var(--kb-indigo-soft)] text-[var(--kb-indigo)] border border-[var(--kb-indigo-border)]';
   } else if (
     code.startsWith('WD') ||
     code.startsWith('NB') ||
@@ -28,18 +28,18 @@ export const BallChip: React.FC<BallChipProps> = ({ eventCode, isWicket, size = 
     code.startsWith('B')
   ) {
     styleClass =
-      'bg-[#112240]/8 text-[#112240] border border-[#112240]/25';
+      'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30';
   } else if (code === '0') {
     styleClass =
-      'bg-white text-[#94A3B8] border border-[#E4DEC9]';
+      'bg-[var(--kb-surface)] text-[var(--kb-text-muted)] border border-[var(--kb-border)]';
   }
 
   const sizeClass =
     size === 'sm'
-      ? 'min-w-[27px] h-[27px] px-1.5 text-[10px]'
+      ? 'min-w-[26px] h-[26px] px-1.5 text-[10px]'
       : size === 'lg'
-        ? 'min-w-[40px] h-[40px] px-2 text-xs'
-        : 'min-w-[33px] h-[33px] px-2 text-[11px]';
+        ? 'min-w-[38px] h-[38px] px-2 text-xs'
+        : 'min-w-[32px] h-[32px] px-2 text-[11px]';
 
   return (
     <span

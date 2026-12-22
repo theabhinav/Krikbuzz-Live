@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Eye, Layers, RotateCcw, X } from 'lucide-react';
 import type { BallEvent, Scorecard } from '../types';
+import type { ThemeMode } from '../useTheme';
 import { BallChip } from './BallChip';
 
 interface Stadium3DModalProps {
@@ -10,6 +11,7 @@ interface Stadium3DModalProps {
   onClose: () => void;
   scorecard: Scorecard;
   balls: BallEvent[];
+  theme?: ThemeMode;
 }
 
 type CameraPreset = 'broadcast' | 'aerial' | 'crease';
@@ -407,7 +409,9 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
   onClose,
   scorecard,
   balls,
+  theme = 'light',
 }) => {
+  const isDark = theme === 'dark';
   const containerRef = useRef<HTMLDivElement>(null);
   const [preset, setPreset] = useState<CameraPreset>('broadcast');
   const [showTrail, setShowTrail] = useState(true);
@@ -572,8 +576,8 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#DCE4E8'); // Soft soothing afternoon sky
-    scene.fog = new THREE.Fog('#E5DFD2', 110, 230);
+    scene.background = new THREE.Color(isDark ? '#0B1020' : '#E2E7F5');
+    scene.fog = new THREE.Fog(isDark ? '#0B1020' : '#E6E9F5', 110, 230);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 360);
     camera.position.set(...CAMERA_PRESETS.broadcast.pos);
@@ -589,11 +593,18 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       cameraGoalRef.current = null;
     });
 
-    // Soft natural daylight (eye-comforting golden hour)
-    const hemi = new THREE.HemisphereLight(0xf6f9fc, 0x264430, 1.05);
+    // Dynamic Daylight vs Stadium Floodlight Night atmosphere
+    const hemi = new THREE.HemisphereLight(
+      isDark ? 0x9eb8ff : 0xf6f9fc,
+      isDark ? 0x10211c : 0x264430,
+      isDark ? 0.65 : 1.05
+    );
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff1d2, 1.35);
+    const sun = new THREE.DirectionalLight(
+      isDark ? 0xdbeafe : 0xfff1d2,
+      isDark ? 1.1 : 1.35
+    );
     sun.position.set(42, 66, 36);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -1036,7 +1047,7 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       bowlerRigRef.current = null;
       scoreCanvasRef.current = null;
     };
-  }, [open, activeBattingCode]);
+  }, [open, activeBattingCode, isDark]);
 
   if (!open) return null;
 
@@ -1047,15 +1058,15 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       aria-modal="true"
       aria-label="3D Interactive Cricket Stadium"
     >
-      <div className="relative w-full max-w-[1180px] h-[89vh] max-h-[790px] rounded-3xl overflow-hidden border border-[#C4A152]/60 bg-[#DCE4E8] shadow-2xl flex flex-col">
-        {/* Top Heritage Header */}
-        <div className="forest-banner px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-[#F6F3EC] shrink-0">
+      <div className="relative w-full max-w-[1180px] h-[89vh] max-h-[790px] rounded-3xl overflow-hidden border border-[var(--kb-border-strong)] bg-[var(--kb-surface)] shadow-2xl flex flex-col">
+        {/* Top Broadcast Header */}
+        <div className="bg-[#312E81] dark:bg-[#111525] border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="font-serif-display text-base sm:text-lg font-bold tracking-wide truncate">
+            <span className="text-base sm:text-lg font-extrabold tracking-tight truncate">
               3D Stadium View
             </span>
             <span className="hidden sm:inline text-white/30">•</span>
-            <span className="font-mono-num text-xs sm:text-sm text-[#E6CF8E] shrink-0">
+            <span className="font-mono-num text-xs sm:text-sm text-indigo-200 shrink-0">
               {scorecard.runs}/{scorecard.wickets} ({scorecard.overs} ov)
             </span>
             {latestBall && (
@@ -1119,14 +1130,14 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
         </div>
 
         {/* Bottom Controls */}
-        <div className="bg-[#F6F3EC] border-t border-[#D4CBB7] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="text-xs text-[#334155] min-w-0 truncate">
+        <div className="bg-[var(--kb-surface)] border-t border-[var(--kb-border)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="text-xs text-[var(--kb-text-secondary)] min-w-0 truncate">
             {latestBall ? (
               <>
-                <span className="font-semibold text-[#112240]">{latestBall.bowler}</span>
-                <span className="mx-1.5 text-[#78716C] italic">to</span>
-                <span className="font-semibold text-[#0B3D2E]">{latestBall.batter}</span>
-                <span className="mx-1.5 text-[#B08D3B]">→</span>
+                <span className="font-bold text-[var(--kb-text)]">{latestBall.bowler}</span>
+                <span className="mx-1.5 text-[var(--kb-text-muted)]">to</span>
+                <span className="font-bold text-[var(--kb-indigo)]">{latestBall.batter}</span>
+                <span className="mx-1.5 text-[var(--kb-text-muted)]">→</span>
                 <span className="capitalize font-medium">{latestBall.shotZone || 'pitch'}</span>
               </>
             ) : (
@@ -1138,9 +1149,9 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
             <button
               type="button"
               onClick={() => setReplayKey((k) => k + 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#D4CBB7] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#112240] hover:border-[#0B3D2E] transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-1.5 text-[11px] font-semibold text-[var(--kb-text)] hover:border-[#4F46E5] transition cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3 text-[#0B3D2E]" />
+              <RotateCcw className="h-3 w-3 text-[var(--kb-indigo)]" />
               Replay
             </button>
 
@@ -1149,15 +1160,15 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
               onClick={() => setShowTrail((v) => !v)}
               className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
                 showTrail
-                  ? 'bg-[#0B3D2E] border-[#0B3D2E] text-[#F6F3EC]'
-                  : 'bg-white border-[#D4CBB7] text-[#57534E]'
+                  ? 'bg-[#4338CA] dark:bg-[#6366F1] border-transparent text-white'
+                  : 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text-secondary)]'
               }`}
             >
               <Layers className="h-3 w-3" />
               {showTrail ? 'Last 10' : 'Last Ball'}
             </button>
 
-            <div className="inline-flex items-center rounded-full border border-[#D4CBB7] bg-white p-0.5">
+            <div className="inline-flex items-center rounded-full border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] p-0.5">
               {(
                 [
                   { id: 'broadcast', label: 'Broadcast' },
@@ -1171,8 +1182,8 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
                   onClick={() => setPreset(p.id)}
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition cursor-pointer ${
                     preset === p.id
-                      ? 'bg-[#B08D3B] text-white'
-                      : 'text-[#57534E] hover:text-[#112240]'
+                      ? 'bg-[#4338CA] dark:bg-[#6366F1] text-white'
+                      : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
                   }`}
                 >
                   {p.id === 'broadcast' && <Eye className="h-2.5 w-2.5" />}

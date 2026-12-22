@@ -3,15 +3,17 @@ import {
   Bell,
   BellOff,
   LogOut,
+  Moon,
   RefreshCw,
   Shield,
-  Users,
+  Sun,
   Volume2,
   VolumeX,
   WifiOff,
 } from 'lucide-react';
 import type { ConnectionState } from '../useMatchStream';
-import type { User } from '../types';
+import type { ActiveTab, User } from '../types';
+import type { ThemeMode } from '../useTheme';
 
 interface HeaderProps {
   viewerCount: number;
@@ -21,6 +23,11 @@ interface HeaderProps {
   notificationsEnabled: boolean;
   soundEnabled: boolean;
   instanceId: string;
+  theme: ThemeMode;
+  activeTab: ActiveTab;
+  tabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }>;
+  onSelectTab: (tab: ActiveTab) => void;
+  onToggleTheme: () => void;
   onToggleNotifications: () => void;
   onToggleSound: () => void;
   onOpenAuth: () => void;
@@ -36,42 +43,51 @@ export const Header: React.FC<HeaderProps> = ({
   notificationsEnabled,
   soundEnabled,
   instanceId,
+  theme,
+  activeTab,
+  tabs,
+  onSelectTab,
+  onToggleTheme,
   onToggleNotifications,
   onToggleSound,
   onOpenAuth,
   onLogout,
   onSimulateReconnect,
 }) => {
-  const renderStatus = () => {
+  const renderLivePill = () => {
     if (connection === 'live') {
       return (
-        <span className="inline-flex items-center gap-2 rounded-full bg-[#0B3D2E]/[0.06] border border-[#0B3D2E]/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0B3D2E]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-surface-soft)] border border-[var(--kb-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kb-text-secondary)]">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-[#9E222B] opacity-65 animate-ping" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#9E222B]" />
+            <span className="absolute inline-flex h-full w-full rounded-full bg-[#4F46E5] dark:bg-[#818CF8] opacity-65 animate-ping" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4F46E5] dark:bg-[#818CF8]" />
           </span>
-          Live Broadcast
+          <span className="text-[var(--kb-indigo)] font-bold tracking-wide text-[10px]">LIVE</span>
+          <span className="text-[var(--kb-border-strong)]">•</span>
+          <span className="font-mono-num text-[11px] text-[var(--kb-text-secondary)]">
+            {viewerCount} watching
+          </span>
         </span>
       );
     }
     if (connection === 'replaying') {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B08D3B]/12 border border-[#B08D3B]/35 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8C6D23]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-gold-soft)] border border-[var(--kb-gold-fill)]/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--kb-gold)]">
           <RefreshCw className="h-3 w-3 animate-spin" />
-          Catching Up
+          Syncing
         </span>
       );
     }
     if (connection === 'offline') {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#9E222B]/10 border border-[#9E222B]/30 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9E222B]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-crimson-soft)] border border-[#BE123C]/30 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--kb-crimson)]">
           <WifiOff className="h-3 w-3" />
           Offline
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#112240]/5 border border-[#112240]/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-surface-soft)] border border-[var(--kb-border)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--kb-text-muted)]">
         <RefreshCw className="h-3 w-3 animate-spin" />
         Connecting
       </span>
@@ -79,110 +95,123 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 editorial-header">
-      <div className="h-[2px] w-full brass-rule opacity-75" />
-      <div className="mx-auto max-w-[1300px] h-16 px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-4">
-        {/* Heritage Masthead */}
+    <header className="sticky top-0 z-40 kb-header">
+      <div className="mx-auto max-w-[1280px] h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        {/* Left: Brand + Live Pill */}
         <div className="flex items-center gap-3 min-w-0">
-          {/* Custom Cricket Ball Emblem */}
-          <span
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E] border border-[#B08D3B]/60 shadow-sm"
-            aria-hidden="true"
+          <button
+            type="button"
+            onClick={() => onSelectTab('live')}
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-              <circle cx="12" cy="12" r="8" fill="#9E222B" />
-              <path
-                d="M7 7.5C9.5 10 14.5 14 17 16.5"
-                stroke="#F6F3EC"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                strokeDasharray="1.8 1.8"
-              />
-              <path
-                d="M6.2 9.2C8.7 11.7 12.7 15.3 15.2 17.8"
-                stroke="#F6F3EC"
-                strokeWidth="0.9"
-                strokeOpacity="0.85"
-                strokeLinecap="round"
-                strokeDasharray="1.8 1.8"
-              />
-            </svg>
-          </span>
-
-          <div className="flex flex-col leading-none">
-            <span className="font-serif-display text-lg sm:text-xl font-bold tracking-[0.04em] text-[#0B3D2E]">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#4338CA] dark:bg-[#6366F1] text-white shadow-sm">
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                <path d="M5 19L15 9" />
+                <path d="M13 7l4 4" />
+                <circle cx="18" cy="18" r="2.2" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span className="text-[17px] font-extrabold tracking-tight text-[var(--kb-text)]">
               Krikbuzz
             </span>
-            <span className="hidden sm:inline font-serif-editorial italic text-[12px] text-[#78716C] tracking-wide mt-0.5">
-              The Live Cricket Match Centre
-            </span>
-          </div>
-        </div>
+          </button>
 
-        {/* Right Utility Controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={onSimulateReconnect}
-            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B3D2E] cursor-pointer"
+            className="hidden sm:inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             title={`Test reconnect replay (?since=seq) • Node ${instanceId}${replayedCount > 0 ? ` • Replayed ${replayedCount}` : ''}`}
             aria-label={`Connection status ${connection}. Click to test reconnect replay.`}
           >
-            {renderStatus()}
+            {renderLivePill()}
           </button>
+        </div>
 
-          <span
-            className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E4DED0] px-2.5 py-1 font-mono-num text-[11px] font-medium text-[#112240]"
-            aria-label={`${viewerCount} watching live`}
-            title="Unique viewers online"
+        {/* Center: Clean Desktop Tabs */}
+        <nav
+          aria-label="Primary sections"
+          className="hidden lg:flex items-center gap-6 h-full"
+        >
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={selected ? 'page' : undefined}
+                onClick={() => onSelectTab(tab.id)}
+                className={`relative h-full inline-flex items-center text-[13px] font-semibold transition cursor-pointer ${
+                  selected
+                    ? 'text-[var(--kb-indigo)]'
+                    : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {selected && (
+                  <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[var(--kb-indigo-bright)]" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Theme Toggle, Audio, Alerts, Profile */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--kb-border)] bg-[var(--kb-surface)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)] transition cursor-pointer"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
           >
-            <Users className="h-3.5 w-3.5 text-[#0B3D2E]" aria-hidden="true" />
-            {viewerCount}
-          </span>
+            {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </button>
 
           <button
             type="button"
             onClick={onToggleSound}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
               soundEnabled
-                ? 'bg-[#0B3D2E] border-[#0B3D2E] text-[#F6F3EC]'
-                : 'bg-white border-[#DFD8C8] text-[#57534E] hover:border-[#0B3D2E] hover:text-[#0B3D2E]'
+                ? 'bg-[var(--kb-indigo-soft)] border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]'
+                : 'bg-[var(--kb-surface)] border-[var(--kb-border)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)]'
             }`}
-            aria-label={soundEnabled ? 'Mute sound cues' : 'Enable wicket sound cues'}
+            aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
             title="Audio cues"
           >
-            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
 
           <button
             type="button"
             onClick={onToggleNotifications}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
               notificationsEnabled
-                ? 'bg-[#B08D3B] border-[#9C7A2D] text-white'
-                : 'bg-white border-[#DFD8C8] text-[#57534E] hover:border-[#0B3D2E] hover:text-[#0B3D2E]'
+                ? 'bg-[var(--kb-gold-soft)] border-[var(--kb-gold-fill)]/50 text-[var(--kb-gold)]'
+                : 'bg-[var(--kb-surface)] border-[var(--kb-border)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)]'
             }`}
-            aria-label={notificationsEnabled ? 'Disable wicket notifications' : 'Enable wicket push notifications'}
+            aria-label={notificationsEnabled ? 'Disable wicket notifications' : 'Enable wicket notifications'}
             title="Wicket push notifications"
           >
-            {notificationsEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+            {notificationsEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2 ml-1">
-              <div className="hidden sm:inline-flex items-center gap-2 rounded-full bg-white border border-[#DFD8C8] pl-1 pr-3 py-0.5 max-w-[155px]">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E] text-[10px] font-semibold text-[#F6F3EC] uppercase">
+            <div className="flex items-center gap-1.5 ml-0.5">
+              <div className="hidden sm:inline-flex items-center gap-2 rounded-lg bg-[var(--kb-surface)] border border-[var(--kb-border)] pl-1 pr-2.5 py-0.5 max-w-[140px]">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#4338CA] dark:bg-[#6366F1] text-[10px] font-bold text-white uppercase">
                   {user.name.slice(0, 1)}
                 </span>
-                <span className="truncate text-xs font-medium text-[#112240]">{user.name}</span>
+                <span className="truncate text-xs font-semibold text-[var(--kb-text)]">
+                  {user.name}
+                </span>
                 {user.role === 'admin' && (
-                  <Shield className="h-3 w-3 shrink-0 text-[#B08D3B]" aria-label="Admin" />
+                  <Shield className="h-3 w-3 shrink-0 text-[var(--kb-gold)]" aria-label="Admin" />
                 )}
               </div>
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DFD8C8] bg-white text-[#57534E] hover:text-[#9E222B] hover:border-[#9E222B]/50 transition cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--kb-border)] bg-[var(--kb-surface)] text-[var(--kb-text-muted)] hover:text-[var(--kb-crimson)] hover:border-[#BE123C]/40 transition cursor-pointer"
                 aria-label="Sign out"
                 title="Sign out"
               >
@@ -193,7 +222,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="ml-1 inline-flex items-center rounded-full bg-[#0B3D2E] px-4 py-1.5 text-[11px] font-semibold tracking-[0.06em] uppercase text-[#F6F3EC] hover:bg-[#14533F] transition shadow-sm cursor-pointer"
+              className="ml-0.5 inline-flex items-center rounded-lg bg-[#4338CA] hover:bg-[#3730A3] dark:bg-[#6366F1] dark:hover:bg-[#818CF8] px-3.5 py-1.5 text-xs font-semibold text-white transition shadow-sm cursor-pointer"
             >
               Sign In
             </button>

@@ -40,42 +40,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B3D2E]/35 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090B14]/60 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-sm rounded-3xl paper-hero p-6 sm:p-7 shadow-2xl">
+      <div className="w-full max-w-sm rounded-2xl kb-hero p-6 shadow-2xl">
         <div className="flex items-start justify-between mb-5">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B08D3B]">
-              Krikbuzz Members
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--kb-indigo)]">
+              Krikbuzz Account
             </span>
-            <h2 id="auth-modal-title" className="font-serif-display text-2xl font-bold text-[#112240] mt-0.5">
-              {mode === 'login' ? 'Welcome back' : 'Join the Pavilion'}
+            <h2 id="auth-modal-title" className="text-xl font-extrabold text-[var(--kb-text)] mt-0.5">
+              {mode === 'login' ? 'Sign in' : 'Create account'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-[#78716C] hover:bg-[#F6F3EC] hover:text-[#112240] cursor-pointer"
+            className="rounded-lg p-1.5 text-[var(--kb-text-muted)] hover:bg-[var(--kb-surface-soft)] hover:text-[var(--kb-text)] cursor-pointer"
             aria-label="Close sign in dialog"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex gap-6 border-b border-[#E4DED0] mb-5">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--kb-surface-soft)] p-1 mb-4">
           <button
             type="button"
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+            className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               mode === 'login'
-                ? 'border-[#0B3D2E] text-[#0B3D2E]'
-                : 'border-transparent text-[#78716C] hover:text-[#112240]'
+                ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-sm'
+                : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
             }`}
           >
             Sign In
@@ -86,20 +86,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               setMode('signup');
               setError(null);
             }}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+            className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               mode === 'signup'
-                ? 'border-[#0B3D2E] text-[#0B3D2E]'
-                : 'border-transparent text-[#78716C] hover:text-[#112240]'
+                ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-sm'
+                : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
             }`}
           >
             Sign Up
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
+              <label htmlFor="auth-name" className="block text-[11px] font-semibold text-[var(--kb-text-secondary)] mb-1">
                 Full Name
               </label>
               <input
@@ -109,13 +109,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Aarav Sharma"
-                className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
+            <label htmlFor="auth-email" className="block text-[11px] font-semibold text-[var(--kb-text-secondary)] mb-1">
               Email Address
             </label>
             <input
@@ -125,12 +125,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
+            <label htmlFor="auth-password" className="block text-[11px] font-semibold text-[var(--kb-text-secondary)] mb-1">
               Password
             </label>
             <input
@@ -141,12 +141,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
             />
           </div>
 
           {error && (
-            <div role="alert" className="rounded-xl border border-[#9E222B]/30 bg-[#9E222B]/8 px-3 py-2 text-xs font-medium text-[#9E222B]">
+            <div role="alert" className="rounded-xl border border-[#BE123C]/30 bg-[var(--kb-crimson-soft)] px-3 py-2 text-xs font-medium text-[var(--kb-crimson)]">
               {error}
             </div>
           )}
@@ -154,14 +154,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-[#0B3D2E] py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#F6F3EC] hover:bg-[#14533F] disabled:opacity-50 transition cursor-pointer mt-1"
+            className="w-full rounded-xl bg-[#4338CA] dark:bg-[#6366F1] py-2.5 text-xs font-bold text-white hover:bg-[#3730A3] disabled:opacity-50 transition cursor-pointer mt-1"
           >
-            {busy ? 'Please wait…' : mode === 'login' ? 'Enter Match Centre' : 'Create Account'}
+            {busy ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
 
-        <p className="mt-4 text-[11px] text-[#78716C] text-center">
-          New registrations receive the <code className="text-[#0B3D2E]">fan</code> role server-side.
+        <p className="mt-3.5 text-[11px] text-[var(--kb-text-muted)] text-center">
+          Public sign-ups receive the <code className="text-[var(--kb-indigo)]">fan</code> role server-side.
         </p>
       </div>
     </div>

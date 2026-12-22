@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowUp, Ban, Mic, MicOff, ShieldCheck, Sparkles } from 'lucide-react';
+import { Ban, Mic, MicOff, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { api, ApiError } from '../api';
 
 interface AskAiPanelProps {
@@ -57,7 +57,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
         {
           id: `${Date.now()}`,
           question: clean,
-          answer: err instanceof ApiError ? err.message : 'Unable to reach analyst.',
+          answer: err instanceof ApiError ? err.message : 'Unable to reach AI analyst.',
           refused: true,
           mode: 'error',
           sources: [],
@@ -118,7 +118,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
         }
       };
       rec.onerror = () => {
-        setVoiceNote('Could not capture audio. Please check microphone permissions.');
+        setVoiceNote('Could not capture audio. Check microphone permissions.');
         setListening(false);
       };
       rec.onend = () => setListening(false);
@@ -133,18 +133,20 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
   };
 
   return (
-    <div className="rounded-2xl paper-card border-[#B08D3B]/35 p-5 sm:p-6 space-y-5">
+    <div className="rounded-2xl kb-card p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif-display text-lg font-bold text-[#112240] flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#B08D3B]" aria-hidden="true" />
-            Almanac Analyst
-          </h2>
-          <p className="text-xs text-[#78716C] mt-0.5">
-            Answers drawn exclusively from recorded match statistics.
-          </p>
+        <div className="flex items-start gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--kb-indigo-soft)] border border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]">
+            <Sparkles className="h-4.5 w-4.5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-[var(--kb-text)]">Ask the Match Analyst</h2>
+            <p className="text-xs text-[var(--kb-text-muted)] mt-0.5">
+              Grounded strictly in recorded ball-by-ball statistics — never invents numbers.
+            </p>
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#0B3D2E]/8 border border-[#0B3D2E]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#0B3D2E] shrink-0">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--kb-emerald-soft)] border border-[#10B981]/30 px-2.5 py-0.5 text-[10px] font-bold text-[var(--kb-emerald)] shrink-0">
           <ShieldCheck className="h-3 w-3" />
           Verified
         </span>
@@ -155,7 +157,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
           e.preventDefault();
           void ask(question);
         }}
-        className="flex items-center gap-2 rounded-full border border-[#D8D0BE] bg-[#FAF7F0] pl-4 pr-1.5 py-1.5 focus-within:border-[#0B3D2E] transition"
+        className="flex items-center gap-2"
       >
         <label htmlFor="ask-ai-input" className="sr-only">
           Ask a question about the match
@@ -165,33 +167,33 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about top scorer, run rate, wickets, or extras…"
-          className="flex-1 bg-transparent py-1 text-[13px] text-[#112240] placeholder:text-[#94A3B8] focus:outline-none"
+          placeholder="Ask e.g. Who is the top scorer?"
+          className="flex-1 rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-xs sm:text-[13px] text-[var(--kb-text)] placeholder:text-[var(--kb-text-muted)] focus:border-[#4F46E5] focus:outline-none"
         />
         <button
           type="button"
           onClick={toggleVoice}
-          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition cursor-pointer ${
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
             listening
-              ? 'bg-[#9E222B] border-[#9E222B] text-white animate-pulse'
-              : 'border-[#D8D0BE] bg-white text-[#57534E] hover:text-[#0B3D2E]'
+              ? 'bg-[#BE123C] border-[#BE123C] text-white animate-pulse'
+              : 'border-[var(--kb-border)] bg-[var(--kb-surface-muted)] text-[var(--kb-text-secondary)] hover:border-[#4F46E5] hover:text-[var(--kb-indigo)]'
           }`}
           aria-label={listening ? 'Stop voice question' : 'Ask with voice'}
-          title="Voice query"
+          title="Voice ask (Web Speech API)"
         >
-          {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
         </button>
         <button
           type="submit"
           disabled={loading || !question.trim()}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E] text-[#F6F3EC] hover:bg-[#14533F] disabled:opacity-30 transition cursor-pointer"
-          aria-label="Submit question"
+          className="inline-flex h-10 px-4 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#4338CA] dark:bg-[#6366F1] text-xs font-semibold text-white hover:bg-[#3730A3] disabled:opacity-35 transition cursor-pointer"
         >
-          <ArrowUp className="h-4 w-4" />
+          <Send className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">{loading ? '…' : 'Ask'}</span>
         </button>
       </form>
 
-      {voiceNote && <p className="text-[11px] font-medium text-[#0B3D2E] -mt-2">{voiceNote}</p>}
+      {voiceNote && <p className="text-[11px] font-semibold text-[var(--kb-indigo)]">{voiceNote}</p>}
 
       <div className="flex flex-wrap gap-1.5">
         {QUICK_PROMPTS.map((p) => (
@@ -199,39 +201,46 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
             key={p}
             type="button"
             onClick={() => void ask(p)}
-            className="rounded-full border border-[#DFD8C8] bg-[#FAF7F0] px-3 py-1 text-[11px] font-medium text-[#334155] hover:border-[#0B3D2E] hover:text-[#0B3D2E] transition cursor-pointer"
+            className="rounded-full border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-1 text-[11px] font-medium text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)] hover:bg-[var(--kb-indigo-soft)] transition cursor-pointer"
           >
             {p}
           </button>
         ))}
       </div>
 
-      <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+      <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
         {history.length === 0 ? (
-          <div className="border-t border-[#EDE7DA] pt-6 pb-2 text-center font-serif-editorial italic text-[16px] text-[#78716C]">
-            Select an inquiry above or speak via microphone. Questions outside match records are politely declined.
+          <div className="rounded-xl border border-dashed border-[var(--kb-border-strong)] px-4 py-6 text-center text-xs text-[var(--kb-text-muted)]">
+            Tap any quick prompt or use the microphone. Try asking about tomorrow&apos;s weather to see the anti-hallucination guardrail refuse it!
           </div>
         ) : (
           history.map((item) => (
-            <div key={item.id} className="border-t border-[#EDE7DA] pt-4 first:pt-2">
-              <div className="text-xs font-semibold text-[#78716C] mb-1">{item.question}</div>
-              <p className="font-serif-editorial text-[19px] text-[#112240] leading-snug flex items-start gap-2">
+            <div
+              key={item.id}
+              className={`rounded-xl border p-3.5 ${
+                item.refused
+                  ? 'border-[var(--kb-gold-fill)]/40 bg-[var(--kb-gold-soft)]'
+                  : 'border-[var(--kb-border)] bg-[var(--kb-surface-muted)]'
+              }`}
+            >
+              <div className="text-xs font-bold text-[var(--kb-text)] mb-1">{item.question}</div>
+              <p className="text-[13px] text-[var(--kb-text-secondary)] leading-relaxed flex items-start gap-2">
                 {item.refused && (
-                  <Ban className="h-4 w-4 shrink-0 text-[#B08D3B] mt-1" aria-label="Declined" />
+                  <Ban className="h-4 w-4 shrink-0 text-[var(--kb-gold)] mt-0.5" aria-label="Refused" />
                 )}
                 <span>{item.answer}</span>
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-[#78716C]">
-                <span className="uppercase tracking-[0.1em] font-semibold text-[#0B3D2E]">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
+                <span className="rounded-full kb-pill-indigo px-2 py-0.5 font-semibold">
                   {item.mode}
                 </span>
                 {item.refused && (
-                  <span className="uppercase tracking-[0.1em] text-[#8C6D23] font-semibold">
-                    Out of scope
+                  <span className="rounded-full bg-white/70 dark:bg-black/20 px-2 py-0.5 font-semibold text-[var(--kb-gold)]">
+                    Guardrail Refusal
                   </span>
                 )}
                 {item.sources.slice(0, 2).map((s) => (
-                  <span key={s} className="font-mono-num">
+                  <span key={s} className="font-mono-num text-[var(--kb-text-muted)]">
                     {s}
                   </span>
                 ))}

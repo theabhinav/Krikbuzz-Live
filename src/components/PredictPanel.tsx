@@ -69,13 +69,13 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
       setMyPredictions((prev) => [res.prediction, ...prev]);
       setFeedback({
         kind: 'ok',
-        text: `Selection saved — ${bucket} runs for Over ${target.over} (Innings ${target.innings}).`,
+        text: `Locked "${bucket}" for Over ${target.over} (Innings ${target.innings}).`,
       });
-      onNotify('Prediction Recorded', `Over ${target.over}: ${bucket} runs`);
+      onNotify('Forecast Locked', `Over ${target.over}: ${bucket} runs`);
     } catch (err) {
       setFeedback({
         kind: 'err',
-        text: err instanceof ApiError ? err.message : 'Unable to submit prediction.',
+        text: err instanceof ApiError ? err.message : 'Unable to submit forecast.',
       });
     } finally {
       setSubmitting(false);
@@ -84,23 +84,23 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl paper-card p-5">
+      <div className="rounded-2xl kb-card p-5">
         <div className="flex items-start justify-between gap-2 mb-3.5">
           <div>
-            <h2 className="font-serif-display text-base font-bold text-[#112240]">
+            <h2 className="text-sm font-bold text-[var(--kb-text)]">
               Over {target.over} Forecast
             </h2>
-            <p className="text-[11px] text-[#78716C] mt-0.5">
-              10 pts exact • 3 pts adjacent • locks on first ball
+            <p className="text-[11px] text-[var(--kb-text-muted)] mt-0.5">
+              10 pts exact • 3 pts adjacent • locks on ball 1
             </p>
           </div>
           {target.open ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#0B3D2E]/8 border border-[#0B3D2E]/20 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#0B3D2E] shrink-0">
-              <Clock className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--kb-surface-soft)] border border-[var(--kb-border)] px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--kb-text-secondary)] shrink-0">
+              <Clock className="h-3 w-3 text-[var(--kb-indigo)]" />
               {target.ballsLeftInCurrentOver} left
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#9E222B]/10 border border-[#9E222B]/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#9E222B] shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--kb-crimson-soft)] border border-[#BE123C]/25 px-2.5 py-0.5 text-[10px] font-bold text-[var(--kb-crimson)] shrink-0">
               <Lock className="h-3 w-3" />
               Locked
             </span>
@@ -117,25 +117,19 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePredict(b.value)}
-                className={`flex flex-col items-center justify-center rounded-xl border px-2 py-3.5 text-center transition cursor-pointer disabled:cursor-not-allowed ${
+                className={`flex flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition cursor-pointer disabled:cursor-not-allowed ${
                   selected
-                    ? 'bg-[#0B3D2E] border-[#0B3D2E] text-[#F6F3EC] shadow-sm'
+                    ? 'bg-[var(--kb-indigo-soft)] border-[#4F46E5] dark:border-[#818CF8] text-[var(--kb-indigo)]'
                     : disabled
-                      ? 'bg-[#F8F5EE] border-[#E8E2D4] text-[#A8A29E]'
-                      : 'bg-[#FCFBF8] border-[#DFD8C8] text-[#112240] hover:border-[#0B3D2E] hover:bg-[#0B3D2E]/[0.04]'
+                      ? 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text-muted)] opacity-60'
+                      : 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text)] hover:border-[#4F46E5] hover:bg-[var(--kb-indigo-soft)]'
                 }`}
               >
-                <span className="font-mono-num text-lg font-semibold">{b.label}</span>
-                <span
-                  className={`text-[10px] mt-0.5 ${
-                    selected ? 'text-[#E6CF8E]' : 'text-[#78716C]'
-                  }`}
-                >
-                  {b.hint}
-                </span>
+                <span className="font-mono-num text-sm font-bold">{b.label}</span>
+                <span className="text-[10px] text-[var(--kb-text-muted)] mt-0.5">{b.hint}</span>
                 {selected && (
-                  <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#F6F3EC]">
-                    <Check className="h-3 w-3" /> Locked
+                  <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--kb-indigo)]">
+                    <Check className="h-3 w-3" /> Picked
                   </span>
                 )}
               </button>
@@ -144,12 +138,12 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
         </div>
 
         {!user && (
-          <div className="mt-3.5 flex items-center justify-between border-t border-[#EDE7DA] pt-3 text-xs text-[#57534E]">
-            <span>Sign in to lock predictions.</span>
+          <div className="mt-3.5 flex items-center justify-between border-t border-[var(--kb-border)] pt-3 text-xs text-[var(--kb-text-muted)]">
+            <span>Sign in to lock your picks.</span>
             <button
               type="button"
               onClick={onOpenAuth}
-              className="ml-2 rounded-full bg-[#0B3D2E] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#F6F3EC] cursor-pointer"
+              className="ml-2 rounded-lg bg-[#4338CA] dark:bg-[#6366F1] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
             >
               Sign In
             </button>
@@ -161,8 +155,8 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
             role="status"
             className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
               feedback.kind === 'ok'
-                ? 'border-[#0B3D2E]/25 bg-[#0B3D2E]/[0.06] text-[#0B3D2E]'
-                : 'border-[#9E222B]/30 bg-[#9E222B]/[0.07] text-[#9E222B]'
+                ? 'border-[#10B981]/30 bg-[var(--kb-emerald-soft)] text-[var(--kb-emerald)]'
+                : 'border-[#BE123C]/30 bg-[var(--kb-crimson-soft)] text-[var(--kb-crimson)]'
             }`}
           >
             {feedback.text}
@@ -170,58 +164,62 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
         )}
       </div>
 
-      {/* Clubhouse Standings */}
-      <div className="rounded-2xl paper-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#E4DED0] bg-[#FAF7F0] px-5 py-3">
-          <h3 className="font-serif-display text-sm font-bold text-[#112240] flex items-center gap-2">
-            <Trophy className="h-3.5 w-3.5 text-[#B08D3B]" aria-hidden="true" />
+      {/* Standings Leaderboard */}
+      <div className="rounded-2xl kb-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--kb-border)] px-5 py-3.5">
+          <h3 className="text-sm font-bold text-[var(--kb-text)] flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-[var(--kb-gold)]" aria-hidden="true" />
             Clubhouse Standings
           </h3>
-          <span className="font-mono-num text-[10px] font-medium text-[#78716C]">
-            {leaderboard.length} ranked
+          <span className="text-[11px] font-semibold text-[var(--kb-indigo)]">
+            Top Predictors
           </span>
         </div>
 
         {leaderboard.length === 0 ? (
-          <div className="px-5 py-8 text-center font-serif-editorial italic text-[15px] text-[#78716C]">
-            No predictions settled yet.
+          <div className="px-5 py-8 text-center text-xs text-[var(--kb-text-muted)]">
+            No predictions scored yet — call Over {target.over}!
           </div>
         ) : (
-          <ul className="divide-y divide-[#EDE7DA]">
+          <ul className="divide-y divide-[var(--kb-border)]">
             {leaderboard.map((row) => {
               const isMe = user?.id === row.userId;
               return (
                 <li
                   key={row.userId}
-                  className={`flex items-center justify-between px-5 py-3 text-sm ${
-                    isMe ? 'bg-[#0B3D2E]/[0.05]' : ''
+                  className={`flex items-center justify-between px-5 py-3 text-xs ${
+                    isMe ? 'bg-[var(--kb-indigo-soft)]/70' : ''
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`font-mono-num text-xs font-semibold w-5 text-center shrink-0 ${
-                        row.rank === 1 ? 'text-[#B08D3B]' : 'text-[#78716C]'
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono-num text-[11px] font-bold ${
+                        row.rank === 1
+                          ? 'bg-[var(--kb-gold-soft)] text-[var(--kb-gold)]'
+                          : 'bg-[var(--kb-surface-soft)] text-[var(--kb-text-muted)]'
                       }`}
                     >
-                      {String(row.rank).padStart(2, '0')}
+                      {row.rank}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#112240] truncate">
+                      <div className="font-bold text-[var(--kb-text)] truncate">
                         {row.name}
                         {isMe && (
-                          <span className="ml-1.5 text-[10px] font-semibold text-[#0B3D2E]">
+                          <span className="ml-1.5 text-[10px] font-semibold text-[var(--kb-indigo)]">
                             (You)
                           </span>
                         )}
                       </div>
-                      <div className="font-mono-num text-[10px] text-[#78716C]">
+                      <div className="font-mono-num text-[10px] text-[var(--kb-text-muted)]">
                         {row.exactHits} exact • {row.closeHits} adjacent
                       </div>
                     </div>
                   </div>
-                  <div className="font-mono-num text-sm font-bold text-[#0B3D2E]">
+                  <div className="font-mono-num text-xs font-bold text-[var(--kb-text)]">
                     {row.points}
-                    <span className="ml-0.5 text-[10px] font-normal text-[#78716C]">pts</span>
+                    <span className="ml-0.5 font-sans font-medium text-[var(--kb-text-muted)]">
+                      pts
+                    </span>
                   </div>
                 </li>
               );
@@ -231,31 +229,31 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
       </div>
 
       {user && myPredictions.length > 0 && (
-        <div className="rounded-2xl paper-card overflow-hidden">
-          <div className="border-b border-[#E4DED0] bg-[#FAF7F0] px-5 py-2.5">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E]">
-              Your Ledger
+        <div className="rounded-2xl kb-card overflow-hidden">
+          <div className="border-b border-[var(--kb-border)] px-5 py-2.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--kb-text-muted)]">
+              Your Predictions
             </h3>
           </div>
-          <ul className="divide-y divide-[#EDE7DA]">
+          <ul className="divide-y divide-[var(--kb-border)]">
             {myPredictions.slice(0, 8).map((p) => (
               <li key={p.id} className="flex items-center justify-between px-5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 font-mono-num">
-                  <span className="font-semibold text-[#112240]">
+                  <span className="font-semibold text-[var(--kb-text)]">
                     I{p.innings} • Ov {p.over}
                   </span>
-                  <span className="text-[#78716C]">{p.bucket}</span>
+                  <span className="text-[var(--kb-text-muted)]">{p.bucket}</span>
                 </div>
                 {p.status === 'pending' ? (
-                  <span className="text-[11px] text-[#78716C]">Pending</span>
+                  <span className="text-[11px] text-[var(--kb-text-muted)]">Pending</span>
                 ) : (
                   <span
                     className={`font-mono-num font-bold ${
                       p.pointsAwarded === 10
-                        ? 'text-[#0B3D2E]'
+                        ? 'text-[var(--kb-emerald)]'
                         : p.pointsAwarded === 3
-                          ? 'text-[#B08D3B]'
-                          : 'text-[#94A3B8]'
+                          ? 'text-[var(--kb-gold)]'
+                          : 'text-[var(--kb-text-muted)]'
                     }`}
                   >
                     {p.actualRuns}r (+{p.pointsAwarded})

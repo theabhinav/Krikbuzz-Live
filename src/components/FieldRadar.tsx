@@ -32,57 +32,53 @@ function getTargetPoint(ball: BallEvent, indexOffset = 0) {
   else if (ball.isWicket) dist = 26;
   else dist = 16;
 
-  const cx = 110;
-  const cy = 110;
   return {
-    x: cx + Math.sin(rad) * dist,
-    y: cy - Math.cos(rad) * dist,
+    x: 110 + Math.sin(rad) * dist,
+    y: 110 - Math.cos(rad) * dist,
     label: meta.label,
   };
 }
 
 export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
-  const recent = balls.slice(0, 12).reverse(); // oldest -> newest so latest draws on top
+  const recent = balls.slice(0, 12).reverse();
   const latest = balls[0] || null;
   const latestMeta = latest ? getTargetPoint(latest) : null;
 
   return (
     <div className="flex flex-col items-center w-full">
-      <div className="flex items-center justify-between w-full max-w-[252px] mb-2.5">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#57534E]">
-          Field & Wagon Radar
+      <div className="flex items-center justify-between w-full max-w-[236px] mb-2">
+        <span className="text-[11px] font-semibold text-[var(--kb-text-secondary)]">
+          Wagon Wheel
         </span>
         {latest && (
-          <span className="text-[10px] font-medium text-[#124234] bg-[#124234]/10 border border-[#124234]/15 px-2 py-0.5 rounded-full">
+          <span className="text-[10px] font-semibold kb-pill-indigo px-2 py-0.5 rounded-full">
             {latestMeta?.label}
           </span>
         )}
       </div>
 
-      {/* Clickable Realistic Aerial Stadium Frame -> Opens Full 3D View */}
+      {/* Photorealistic Stadium Aerial Frame -> Click opens full 3D Stadium */}
       <button
         type="button"
         onClick={onOpen3D}
-        aria-label="Open interactive 3D cricket ground view"
-        className="group relative w-full max-w-[244px] aspect-square rounded-full p-[3px] bg-gradient-to-br from-[#C4A152] via-[#E5D4A1] to-[#8F702B] shadow-[0_14px_30px_-10px_rgba(16,59,46,0.38)] hover:scale-[1.02] transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B3D2E]"
+        aria-label="Open interactive 3D cricket stadium view"
+        className="group relative w-full max-w-[228px] aspect-square rounded-full p-[3px] bg-gradient-to-br from-[#6366F1] via-[#C7C1F2] to-[#312E81] dark:from-[#818CF8] dark:via-[#312E81] dark:to-[#1E1B4B] shadow-[0_14px_30px_-12px_rgba(67,56,202,0.34)] hover:scale-[1.02] transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
       >
         <div className="relative w-full h-full rounded-full overflow-hidden bg-[#1D4024]">
           <img
             src="/images/cricket-field.jpg"
-            alt="Aerial view of the cricket ground"
+            alt="Aerial view of the cricket stadium"
             className="h-full w-full object-cover scale-[1.03] brightness-[0.94] contrast-[0.96] saturate-[0.92] select-none pointer-events-none"
             draggable={false}
           />
-          {/* Gentle vignette for soft eye comfort and clear ray contrast */}
           <div
             className="pointer-events-none absolute inset-0 rounded-full"
             style={{
               background:
-                'radial-gradient(circle at 50% 50%, rgba(10, 26, 16, 0.04) 45%, rgba(8, 22, 13, 0.34) 100%)',
+                'radial-gradient(circle at 50% 50%, rgba(10, 26, 16, 0.04) 45%, rgba(9, 11, 20, 0.32) 100%)',
             }}
           />
 
-          {/* Interactive Shot Trajectories Overlay */}
           <svg
             viewBox="0 0 220 220"
             className="absolute inset-0 w-full h-full"
@@ -90,7 +86,7 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
             aria-label={
               latest
                 ? `Last shot ${latest.eventCode} played toward ${latestMeta?.label}`
-                : 'Live cricket field radar'
+                : 'Live cricket wagon wheel'
             }
           >
             {recent.map((ball, i) => {
@@ -98,12 +94,12 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
               if (ball.runsBatter === 0 && !ball.isWicket) return null;
               const pt = getTargetPoint(ball, i);
               const stroke = ball.isWicket
-                ? '#F43F5E'
+                ? '#FB7185'
                 : ball.runsBatter === 6
-                  ? '#F2CA52'
+                  ? '#FBBF24'
                   : ball.runsBatter === 4
-                    ? '#F8F5EE'
-                    : 'rgba(248, 245, 238, 0.72)';
+                    ? '#A5B4FC'
+                    : 'rgba(248, 250, 252, 0.72)';
               const width = isLatest ? 2.8 : 1.3;
               const opacity = isLatest ? 1 : 0.48;
 
@@ -145,8 +141,8 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
                       cx={pt.x}
                       cy={pt.y}
                       r={isLatest ? 4.4 : 2.3}
-                      fill={ball.runsBatter === 6 ? '#F2CA52' : ball.runsBatter === 4 ? '#FFFFFF' : '#D9F99D'}
-                      stroke="#103B2E"
+                      fill={ball.runsBatter === 6 ? '#FBBF24' : ball.runsBatter === 4 ? '#E0E7FF' : '#FFFFFF'}
+                      stroke="#312E81"
                       strokeWidth="1.1"
                     />
                   )}
@@ -155,24 +151,22 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
             })}
           </svg>
 
-          {/* Subtle Open-3D badge */}
-          <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-[#0B3D2E]/88 border border-[#D1B262]/65 px-2.5 py-0.5 text-[10px] font-semibold text-[#F6F3EC] shadow-md opacity-90 group-hover:opacity-100 group-hover:bg-[#0B3D2E] transition">
-            <Box className="h-3 w-3 text-[#E6CF8E]" aria-hidden="true" />
+          <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-[#090B14]/90 border border-[#C7C1F2] dark:border-[#818CF8]/40 px-2.5 py-0.5 text-[10px] font-bold text-[#312E81] dark:text-[#C7D2FE] shadow-md">
+            <Box className="h-3 w-3 text-[#4F46E5] dark:text-[#818CF8]" aria-hidden="true" />
             3D View
           </span>
         </div>
       </button>
 
-      {/* Exact-match Legend */}
-      <div className="mt-3 flex items-center justify-center gap-4 text-[10.5px] font-medium text-[#57534E]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D1A83A] border border-[#8F702B]/40" /> Six
+      <div className="mt-2.5 flex items-center justify-center gap-3.5 text-[10.5px] font-medium text-[var(--kb-text-muted)]">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-full bg-[#D97706]" /> Six
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#FFFFFF] border border-[#124234]/50" /> Four
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-full bg-[#6366F1]" /> Four
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#BE123C] border border-[#FFFFFF]/60" /> Wicket
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-full bg-[#BE123C]" /> Wicket
         </span>
       </div>
     </div>

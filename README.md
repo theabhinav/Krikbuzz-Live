@@ -1,71 +1,80 @@
-# Krikbuzz Live — Real-Time Cricket Match Centre with AI
+# Krikbuzz Live
 
-A broadcast-grade, mobile-first live cricket match centre engineered for sub-second ball fan-out, zero-loss reconnect replay, over predictions with live leaderboard, rate-limited & AI-moderated fan chat, grounded Google AI Studio (Gemini) commentary & Q&A, and PWA offline support.
+> A real-time cricket match centre engineered for sub-second ball fan-out, zero-loss WebSocket replay, over predictions, moderated fan chat, grounded Gemini AI commentary & Q&A, and an interactive **3D Cricket Stadium** — wrapped in a **Crisp Indigo Broadcast** UI with seamless **Light & Dark mode**.
 
-UI design system generated using **Google Stitch** (`projects/4011456068043050342` — see [DESIGN.md](./DESIGN.md)).
+---
 
-## Architecture
+## Highlights
 
-```mermaid
-flowchart LR
-  subgraph Client["Mobile-First PWA (React 19 + Tailwind v4)"]
-    UI["Scoreboard / Feed / Predict / Chat / Ask AI"]
-    SW["Service Worker (sw.js) + Offline Scorecard Cache"]
-    WSClient["WebSocket Client (?matchId=demo&since=lastSeq)"]
-  end
+- **Sub-Second Live Updates (`M3`)**: WebSocket fan-out verified across **100 concurrent clients** (`p50 = 30ms`, `p95 = 40ms`, `max = 41ms`, `0` missed, `0` duplicates).
+- **Zero-Loss Reconnect Replay (`M3`)**: Reconnecting clients pass `?since=<lastSeq>` and receive every missed ball in strict ascending order *before* live deliveries resume—with zero gaps and zero duplicates.
+- **Crisp Indigo Broadcast UI + Light / Dark Mode (`M7`)**: Clean modern sports-broadcast design (`#F5F4FA` daylight alabaster & `#090B14` midnight indigo) with authentic SVG flags, instant theme persistence, keyboard & screen-reader basics, and cross-tab sync via `BroadcastChannel`.
+- **Interactive 3D Stadium & Aerial Wagon Wheel**: Click the photorealistic **Wagon Wheel** to launch a lazy-loaded **Three.js WebGL 3D Stadium** with multi-tier sloped stands, crowd texture, roof canopy, live electronic scoreboard, floodlights, articulated 3D cricketer figures (animated bowler run-up & batter swing), parabolic ball trajectories, floating nameplates, and `Broadcast` / `Aerial` / `Crease` camera presets. Adapts automatically to **Light (Day Match)** and **Dark (Floodlit Night Match)** modes.
+- **Predictions & Live Leaderboard (`M4`)**: Predict `0-5`, `6-10`, or `11+` runs before each over begins. Locked on first delivery (`409`), unique per fan per over (`409`), auto-scored (`10` exact / `3` adjacent), live standings via WebSocket.
+- **Moderated Fan Chat (`M5`)**: Real-time match chat with a `5 msgs / 10s` sliding-window rate limiter (`429`) and layered deterministic + Gemini AI moderation (`422`).
+- **Grounded AI (`M6`, `G2`)**:
+  - One-line asynchronous AI commentary per delivery (never blocks the live feed).
+  - *"Ask the match"* Q&A backed by computed match facts + strict numeric verification guardrail (refuses unanswerable questions).
+  - Auto-generated innings summary with 3 factual highlights when an innings concludes.
+- **Bonus & Scaling (`G1`)**: Redis Pub/Sub multi-instance adapter (`docker-compose.yml`), offline PWA scorecard cache (`sw.js`), wicket push notifications + sound cues, and Voice *"Ask the match"* (Web Speech API).
 
-  subgraph Backend["Node.js 24 Express 5 + ws"]
-    API["REST API (/api/*)"]
-    WSHub["WebSocket Hub (/ws)"]
-    Sim["Ball Simulator (demo, 2.6s loop)"]
-    DB["SQLite (WAL Mode, node:sqlite)"]
-    Bus["Pub/Sub Bus (Redis / Local Fallback)"]
-    AI["Google AI Studio (@google/genai) + Grounded Fallback"]
-  end
+---
 
-  UI --> API
-  WSClient <--> WSHub
-  Sim --> DB
-  Sim --> Bus
-  Sim -. "async non-blocking" .-> AI
-  API --> DB
-  API --> Bus
-  API --> AI
-  Bus <--> WSHub
-```
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, Three.js (`OrbitControls`) |
+| **Backend** | Node.js 24, Express 5, `ws` (native WebSockets), JWT + `bcryptjs` |
+| **Database** | SQLite (WAL mode via built-in `node:sqlite`) — zero-config persistent storage |
+| **Pub/Sub Scaling** | Redis Pub/Sub (`redis` v5) with automatic local `EventEmitter` fallback |
+| **AI** | Google AI Studio (`@google/genai`, `gemini-2.5-flash`) + deterministic grounded fallback |
+| **Testing** | Node built-in test runner (`node:test`) + custom 100-client stress & replay audit script |
+
+---
 
 ## Quick Start
 
+### 1. Install & Run (Development)
 ```bash
+git clone https://github.com/theabhinav/Krikbuzz-Live.git
+cd Krikbuzz-Live
 npm install
-cp .env.example .env   # Optional: add GEMINI_API_KEY from Google AI Studio
-npm run dev            # Starts API (:4000) + Vite Web Client (:5173)
+cp .env.example .env   # Optional: add GEMINI_API_KEY
+npm run dev            # API (:4000) + Vite Web Client (:5173)
 ```
 
-Production single-server build:
-
+### 2. Production Build (Single Server)
 ```bash
 npm run build
-npm start              # Serves API, WebSocket hub, and built PWA on :4000
+npm start              # Serves REST API, WebSocket hub, simulator & PWA on :4000
 ```
 
-Default seeded accounts:
-- **Admin** (server-seeded only): `admin@krikbuzz.live` / `Admin@12345`
-- **Fans**: Sign up via UI or `POST /api/auth/signup` (server strictly enforces `role: "fan"`).
+Open **http://localhost:4000** — the always-live `demo` match (IND vs AUS) runs automatically, generating a delivery every `2.6s` and looping forever.
+
+### Default Accounts
+- **Admin** (server-seeded only; never granted via public signup):
+  - Email: `admin@krikbuzz.live`
+  - Password: `Admin@12345` *(override via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`)*
+- **Fans**: Sign up via the UI or `POST /api/auth/signup` (server strictly assigns `role: "fan"`).
+
+---
 
 ## Google AI Studio Setup (Gemini)
 
-1. Get a free API key at [Google AI Studio](https://aistudio.google.com/apikey).
+1. Generate an API key at [Google AI Studio](https://aistudio.google.com/apikey).
 2. Add it to `.env`:
    ```env
    GEMINI_API_KEY=your_key_here
    GEMINI_MODEL=gemini-2.5-flash
    ```
-3. Restart the server. Check `GET /api/ai/status` or the Admin tab to verify `"provider": "google-ai-studio"`.
+3. Restart the server and check `GET /api/ai/status` (or the **Director** tab when signed in as admin) to confirm `"provider": "google-ai-studio"`.
 
-Without `GEMINI_API_KEY`, Krikbuzz Live automatically runs its **deterministic grounded fallback engine** for commentary, Ask-the-match Q&A, chat moderation, and innings summaries—so all contracts and tests pass reliably offline too.
+Without `GEMINI_API_KEY`, the server seamlessly uses its deterministic grounded fallback engine for commentary, Q&A, moderation, and innings summaries so every API contract and test works reliably offline.
 
-## Scaling Across 2 Instances with Redis Pub/Sub (G1)
+---
+
+## Multi-Instance Scaling with Redis Pub/Sub (G1)
 
 ```bash
 # Option A: Docker Compose (Redis + hub-1 on :4001 + hub-2 on :4002)
@@ -76,51 +85,88 @@ REDIS_URL=redis://localhost:6379 npm run start:cluster:1
 REDIS_URL=redis://localhost:6379 SIMULATOR_ENABLED=false npm run start:cluster:2
 ```
 
-When `REDIS_URL` is set, `server/pubsub.js` subscribes via `pSubscribe('krikbuzz:match:*')`. Only `hub-1` runs the ball simulator; every ball, commentary patch, chat message, prediction score, and innings summary fans out instantaneously across both hubs.
+Only `hub-1` runs the ball simulator; Redis `pSubscribe('krikbuzz:match:*')` fans out every ball, commentary update, chat message, leaderboard update, and innings summary across all instances.
 
-## Required Contract Endpoints
+---
 
-| Method | Path | Auth | Description |
+## API & WebSocket Contract
+
+| Method | Endpoint | Auth | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | `{ "status": "ok", ... }` + pub/sub, WS & AI status |
-| `POST` | `/api/auth/signup` | Public | `{ email, password, name }` → `{ token, user }` (role always `fan`) |
+| `GET` | `/api/health` | Public | `{ "status": "ok", ... }` + WS, pub/sub & AI telemetry |
+| `POST` | `/api/auth/signup` | Public | `{ email, password, name }` → `{ token, user }` (`role: "fan"`) |
 | `POST` | `/api/auth/login` | Public | `{ email, password }` → `{ token, user }` |
-| `GET` | `/api/matches` | Public | All matches with live scorecard summaries |
-| `GET` | `/api/matches/:id/balls?since=<seq>` | Public | Every ball with `seq > since`, ordered ascending |
-| `WS` | `/ws?matchId=<id>&since=<seq>` | Public | Replays missed balls in order, then streams live `type: "ball"` |
-| `POST` | `/api/matches/:id/predictions` | Bearer | `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`), locked on over start |
-| `GET` | `/api/matches/:id/leaderboard` | Public | Live ranked fan leaderboard (`10` exact / `3` adjacent) |
-| `POST` | `/api/matches/:id/chat` | Bearer | Rate limited `5 / 10s` (`429`), AI moderated (`422`) |
-| `POST` | `/api/matches/:id/ask` | Optional | Grounded match Q&A (`{ "answer": "..." }`, safe refusal) |
-| `POST` | `/api/matches/:id/simulate` | Admin | Injects delivery / batch / pause / reset (`401`/`403` otherwise) |
+| `GET` | `/api/auth/me` | Bearer | Current authenticated user |
+| `GET` | `/api/matches` | Public | Match list with live scorecard summaries |
+| `GET` | `/api/matches/:id` | Public | Full scorecard + innings summaries |
+| `GET` | `/api/matches/:id/balls?since=<seq>` | Public | All balls with `seq > since`, ascending |
+| `WS` | `/ws?matchId=<id>&since=<seq>` | Public | Replays missed balls in order before streaming live `type: "ball"` |
+| `POST` | `/api/matches/:id/predictions` | Bearer | `{ innings, over, bucket }` (`0-5` \| `6-10` \| `11+`) |
+| `GET` | `/api/matches/:id/leaderboard` | Public | Live ranked prediction leaderboard |
+| `GET` | `/api/matches/:id/chat?limit=50` | Public | Recent match chat history |
+| `POST` | `/api/matches/:id/chat` | Bearer | Rate limit `5 / 10s` (`429`), AI moderation (`422`) |
+| `POST` | `/api/matches/:id/ask` | Optional | Grounded Q&A → `{ answer, grounded, refused, sources }` |
+| `POST` | `/api/matches/:id/simulate` | Admin | Inject delivery / batch / pause / reset (`401`/`403` otherwise) |
 
-## Verification & Load Testing
+---
+
+## Verification & Benchmarks
 
 ```bash
-npm test                                    # Unit + full contract test suite (M1–M6)
-node scripts/loadtest.js http://localhost:4000   # 50-client WS fan-out (<1s) + replay test
+npm test                                      # Unit + M1–M6 contract tests
+node scripts/loadtest.js http://localhost:4000 # 50-client WS fan-out + replay test
+node scripts/full-audit.js                    # Full 100-client + contract + tab-dedupe audit
 ```
 
-## Walkthrough Deep-Dive
+Latest verified results (`node scripts/full-audit.js`):
+- **100 concurrent WebSocket clients**: 100/100 connected in **275ms**, 100/100 delivered (**0 missed, 0 duplicates**), `p50=30ms`, `p95=40ms`, `max=41ms`.
+- **20 simultaneous reconnect replays**: exact ordered `[3, 4, 5, 6, 7]`, 0 missed, 0 duplicates.
+- **Tab deduplication**: duplicate `tabId` sockets evicted; 5 tabs in the same browser count as **1 unique viewer**.
+- **Contract tests (`npm test`)**: **3/3 passed**.
 
-### 1. How a reconnecting fan gets missed balls (zero loss, zero duplicates)
-- Every ball persisted in SQLite gets a monotonically increasing integer `seq` unique per `(match_id, seq)` with an index on `(match_id, seq)`.
-- The client tracks `lastSeqRef` and automatically reconnects to `/ws?matchId=demo&since=<lastSeq>`.
-- On connection, `server/wsHub.js` puts the client in `replaying = true` mode with an in-memory `buffer[]`.
-- It sends a `snapshot`, then replays every DB ball with `seq > since` in strict ascending order, advancing `client.lastSentSeq`.
-- Only after replay finishes does it flush `buffer[]`, **dropping any buffered ball with `seq <= client.lastSentSeq`**. This closes the classic race condition between DB replay and concurrent live deliveries.
+---
 
-### 2. How we stop the AI from inventing stats
-- **Single-ball commentary (`M6a`)**: Receives *only* that delivery's JSON packet (no match totals/overs remaining). Post-checks prevent claiming a wicket on a non-wicket or a six on `< 6` runs, and generation is fire-and-forget so it never blocks the live feed.
-- **Ask the match (`M6b`)**:
-  1. Computes exact authoritative `matchFacts` from SQLite balls (never trusts LLM arithmetic).
-  2. Scope guardrail rejects out-of-scope queries (weather, salaries, future winners, career stats, unavailable telemetry).
-  3. Calls Gemini with `temperature: 0.1` and strict `REFUSE:` instructions.
-  4. **Numeric grounding verifier**: extracts every number from Gemini's answer and checks it against the numbers actually present in `matchFacts`. If an ungrounded number slips through, it transparently falls back to our verified deterministic answer engine.
+## Documentation
 
-### 3. What breaks first at 100,000 concurrent fans
-1. **Single-process Node WebSocket memory & event-loop fan-out**: 100k TLS+WS connections need horizontal sharding behind an L4/L7 load balancer (~10–20k sockets per node) connected via Redis Pub/Sub (or NATS/Kafka) — already architected in `server/pubsub.js`.
-2. **SQLite single-writer lock & disk I/O**: Concurrent predictions, chat writes, and `getAllMatchBalls()` per WS connect would saturate SQLite. Move to **PostgreSQL** (read replicas + connection pooling via PgBouncer), cache computed scorecards and recent balls in **Redis**, and materialize ball aggregates incrementally rather than replaying all balls on every connect.
-3. **Thundering herd on reconnect / match start**: A momentary mobile tower drop causes thousands of clients to reconnect at once. Add **jittered exponential backoff**, CDN-cached HTTP range/ball-delta snapshots (`GET /balls?since=N`), and rate-limited snapshot endpoints.
-4. **LLM API rate limits & latency**: Generating Gemini commentary per fan would melt quotas; instead generate commentary **once per ball** centrally (asynchronously after WS fan-out), cache identical `Ask the match` queries for 3–5 seconds, and pre-filter abusive chat deterministically before hitting the LLM.
-5. **In-memory chat rate limiter**: `SlidingWindowRateLimiter` must move to a shared **Redis Lua/sliding-window counter** so fans can't bypass 5 msgs / 10s by hitting different hub instances.
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — System design, data model, replay protocol, AI grounding guardrails, 3D stadium architecture, and 100k-fan scaling blueprint.
+- [DESIGN.md](./DESIGN.md) — Stitch design reference and visual tokens.
+
+---
+
+## Project Structure
+
+```text
+├── server/
+│   ├── index.js         # Entry point (DB, PubSub, WSHub, Simulator, HTTP server)
+│   ├── app.js           # Express 5 REST API, rate limiter, static no-store serving
+│   ├── db.js            # SQLite (WAL) schema, migrations, delta ball queries
+│   ├── cricket.js       # Authoritative scorecard computation (legal balls, extras, RR)
+│   ├── auth.js          # JWT + bcrypt auth, strict role enforcement
+│   ├── predictions.js   # Locking, uniqueness, auto-scoring, leaderboard
+│   ├── moderation.js    # Deterministic + Gemini chat moderation (HTTP 422)
+│   ├── ai.js            # Grounded commentary, Ask-the-match verifier, innings summary
+│   ├── simulator.js     # Always-live looping ball simulator (matchId: demo)
+│   ├── pubsub.js        # Redis Pub/Sub adapter with local EventEmitter fallback
+│   └── wsHub.js         # WebSocket hub (replay buffer, tab dedupe, snapshot cache)
+├── src/
+│   ├── App.tsx          # Responsive layout, routing tabs, theme wiring, mobile dock
+│   ├── useMatchStream.ts# Reconnect replay hook + BroadcastChannel cross-tab sync
+│   ├── useTheme.ts      # Persistent Light / Dark mode manager
+│   └── components/      # Header, Scoreboard, FieldRadar, Stadium3DModal, LiveFeed, ...
+├── public/
+│   ├── images/          # Photorealistic aerial cricket ground texture
+│   ├── sw.js            # Network-first PWA service worker (offline scorecard cache)
+│   └── manifest.webmanifest
+├── tests/contract.test.js
+├── scripts/
+│   ├── loadtest.js      # 50-client WS load & replay verification
+│   └── full-audit.js    # 100-client full M1–M6 & tab-dedupe audit
+├── docker-compose.yml   # Redis + 2-instance horizontal scaling demo (G1)
+└── ARCHITECTURE.md
+```
+
+---
+
+## License
+
+MIT

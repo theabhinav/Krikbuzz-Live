@@ -1,57 +1,92 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-serif: "Playfair Display", "Cormorant Garamond", Georgia, serif;
-  --font-editorial: "Cormorant Garamond", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-cream: #f6f3ec;
-  --color-linen: #e6e0d2;
-  --color-forest: #0b3d2e;
-  --color-forest-mid: #14533f;
-  --color-navy: #112240;
-  --color-brass: #b08d3b;
-  --color-brass-light: #d1b262;
-  --color-crimson: #9e222b;
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* =========================================================================
+   Crisp Indigo Broadcast — Semantic Design Tokens (Light + Dark)
+   ========================================================================= */
 :root {
   color-scheme: light;
-  --cream: #eae4d7;
-  --card: #f6f3ec;
-  --linen: #d9d1c0;
-  --forest: #124234;
-  --navy: #1a2942;
-  --brass: #a88638;
-  --crimson: #9e2d35;
+  --kb-canvas: #f5f4fa;
+  --kb-surface: #ffffff;
+  --kb-surface-soft: #f2f0fa;
+  --kb-surface-muted: #f8f7fc;
+  --kb-border: #e3e0ef;
+  --kb-border-strong: #cfcbe3;
+  --kb-text: #111322;
+  --kb-text-secondary: #4a4d66;
+  --kb-text-muted: #767a94;
+  --kb-indigo: #4338ca;
+  --kb-indigo-bright: #4f46e5;
+  --kb-indigo-soft: #eceafd;
+  --kb-indigo-border: #c7c1f2;
+  --kb-gold: #a67c00;
+  --kb-gold-fill: #c99a2e;
+  --kb-gold-soft: #fcf5e1;
+  --kb-crimson: #be123c;
+  --kb-crimson-soft: #fdecef;
+  --kb-emerald: #047857;
+  --kb-emerald-soft: #e6f6f0;
+  --kb-shadow: 0 1px 2px rgba(17, 19, 34, 0.04), 0 12px 28px -18px rgba(67, 56, 202, 0.14);
+  --kb-shadow-hero: 0 1px 3px rgba(17, 19, 34, 0.05), 0 22px 48px -24px rgba(67, 56, 202, 0.18);
+  --kb-header-bg: rgba(255, 255, 255, 0.88);
+}
+
+html.dark {
+  color-scheme: dark;
+  --kb-canvas: #090b14;
+  --kb-surface: #111525;
+  --kb-surface-soft: #171c32;
+  --kb-surface-muted: #0e1220;
+  --kb-border: #232a45;
+  --kb-border-strong: #323c60;
+  --kb-text: #f4f5fb;
+  --kb-text-secondary: #c5cbe0;
+  --kb-text-muted: #848eae;
+  --kb-indigo: #818cf8;
+  --kb-indigo-bright: #6366f1;
+  --kb-indigo-soft: rgba(99, 102, 241, 0.16);
+  --kb-indigo-border: rgba(129, 140, 248, 0.36);
+  --kb-gold: #fbbf24;
+  --kb-gold-fill: #d9a426;
+  --kb-gold-soft: rgba(245, 158, 11, 0.14);
+  --kb-crimson: #fb7185;
+  --kb-crimson-soft: rgba(244, 63, 94, 0.15);
+  --kb-emerald: #34d399;
+  --kb-emerald-soft: rgba(16, 185, 129, 0.14);
+  --kb-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 32px -18px rgba(0, 0, 0, 0.72);
+  --kb-shadow-hero: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 54px -26px rgba(0, 0, 0, 0.85);
+  --kb-header-bg: rgba(9, 11, 20, 0.86);
 }
 
 html,
 body {
-  background-color: #eae4d7;
-  color: #1a2942;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: var(--kb-canvas);
+  color: var(--kb-text);
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
-/* Soft, eye-soothing warm parchment canvas (reduced glare) */
-.heritage-bg {
-  background-color: #eae4d7;
+.kb-bg {
+  background-color: var(--kb-canvas);
   background-image:
-    radial-gradient(960px 460px at 50% -10%, rgba(18, 66, 52, 0.055), transparent 72%),
-    radial-gradient(640px 380px at 95% 15%, rgba(168, 134, 56, 0.055), transparent 70%),
-    radial-gradient(560px 360px at 4% 90%, rgba(18, 66, 52, 0.045), transparent 70%);
+    radial-gradient(880px 380px at 50% -10%, rgba(79, 70, 229, 0.08), transparent 70%),
+    radial-gradient(640px 340px at 95% 8%, rgba(201, 154, 46, 0.06), transparent 68%);
 }
 
-.font-serif-display {
-  font-family: "Playfair Display", Georgia, serif;
-}
-
-.font-serif-editorial {
-  font-family: "Cormorant Garamond", Georgia, serif;
+html.dark .kb-bg {
+  background-image:
+    radial-gradient(920px 420px at 50% -12%, rgba(99, 102, 241, 0.16), transparent 72%),
+    radial-gradient(620px 340px at 92% 6%, rgba(217, 164, 38, 0.07), transparent 68%),
+    radial-gradient(560px 320px at 6% 95%, rgba(79, 70, 229, 0.08), transparent 72%);
 }
 
 .font-mono-num {
@@ -63,50 +98,54 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm matte ivory cards — zero stark white glare */
-.paper-card {
-  background: #f6f3ec;
-  border: 1px solid #d9d1c0;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.55) inset,
-    0 10px 26px -18px rgba(17, 34, 64, 0.14);
+/* Reusable semantic surfaces */
+.kb-card {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  box-shadow: var(--kb-shadow);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-.paper-hero {
-  background: linear-gradient(180deg, #f8f5ee 0%, #f1ece1 100%);
-  border: 1px solid #d4cbb7;
-  box-shadow:
-    0 22px 54px -28px rgba(11, 61, 46, 0.18),
-    0 4px 12px -4px rgba(17, 34, 64, 0.05);
+.kb-hero {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  box-shadow: var(--kb-shadow-hero);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-.forest-banner {
-  background:
-    radial-gradient(520px 180px at 85% 0%, rgba(209, 178, 98, 0.14), transparent 70%),
-    linear-gradient(135deg, #103b2e 0%, #164b3b 60%, #0d2f25 100%);
+.kb-header {
+  background-color: var(--kb-header-bg);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-bottom: 1px solid var(--kb-border);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-.brass-rule {
-  background: linear-gradient(90deg, transparent 0%, #c4a152 50%, transparent 100%);
+.kb-dock {
+  background-color: var(--kb-header-bg);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--kb-border-strong);
+  box-shadow: 0 14px 36px -12px rgba(17, 19, 34, 0.25);
 }
 
-.editorial-header {
-  background: rgba(244, 240, 231, 0.9);
-  backdrop-filter: blur(18px) saturate(125%);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
-  border-bottom: 1px solid #d8d0be;
+.kb-soft-tile {
+  background-color: var(--kb-surface-muted);
+  border: 1px solid var(--kb-border);
 }
 
-.editorial-dock {
-  background: rgba(244, 240, 231, 0.94);
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
-  border: 1px solid #d4cbb7;
-  box-shadow: 0 14px 36px -12px rgba(17, 34, 64, 0.22);
+.kb-pill-indigo {
+  background-color: var(--kb-indigo-soft);
+  color: var(--kb-indigo);
+  border: 1px solid var(--kb-indigo-border);
 }
 
-/* Subtle editorial motion */
-@keyframes fadeRise {
+.kb-divider {
+  border-color: var(--kb-border);
+}
+
+/* Smooth cinematic animations */
+@keyframes kbSlideIn {
   0% {
     transform: translateY(-6px);
     opacity: 0;
@@ -117,10 +156,10 @@ body {
   }
 }
 
-@keyframes drawRay {
+@keyframes kbDrawRay {
   0% {
     stroke-dashoffset: 180;
-    opacity: 0.2;
+    opacity: 0.25;
   }
   100% {
     stroke-dashoffset: 0;
@@ -128,46 +167,49 @@ body {
   }
 }
 
-@keyframes pulseRingWicket {
+@keyframes kbFlashWicket {
   0% {
-    box-shadow: 0 0 0 0 rgba(158, 34, 43, 0.35), 0 24px 60px -30px rgba(11, 61, 46, 0.2);
+    border-color: rgba(225, 29, 72, 0.65);
+    box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.14), var(--kb-shadow-hero);
   }
   100% {
-    box-shadow: 0 0 0 14px rgba(158, 34, 43, 0), 0 24px 60px -30px rgba(11, 61, 46, 0.2);
+    border-color: var(--kb-border);
+    box-shadow: var(--kb-shadow-hero);
   }
 }
 
-@keyframes pulseRingGold {
+@keyframes kbFlashBoundary {
   0% {
-    box-shadow: 0 0 0 0 rgba(176, 141, 59, 0.35), 0 24px 60px -30px rgba(11, 61, 46, 0.2);
+    border-color: rgba(79, 70, 229, 0.55);
+    box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12), var(--kb-shadow-hero);
   }
   100% {
-    box-shadow: 0 0 0 14px rgba(176, 141, 59, 0), 0 24px 60px -30px rgba(11, 61, 46, 0.2);
+    border-color: var(--kb-border);
+    box-shadow: var(--kb-shadow-hero);
   }
 }
 
 .animate-ball-pop {
-  animation: fadeRise 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kbSlideIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-ray {
   stroke-dasharray: 180;
-  animation: drawRay 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: kbDrawRay 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-wicket-flash {
-  animation: pulseRingWicket 1100ms ease-out;
+  animation: kbFlashWicket 1000ms ease-out;
 }
 
 .animate-boundary-flash {
-  animation: pulseRingGold 1000ms ease-out;
+  animation: kbFlashBoundary 900ms ease-out;
 }
 
 .animate-score-flash {
-  transition: border-color 400ms ease;
+  transition: border-color 300ms ease;
 }
 
-/* Refined scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -176,11 +218,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cfc7b4;
+  background: var(--kb-border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0b3d2e;
+  background: var(--kb-indigo);
 }
 
 .no-scrollbar::-webkit-scrollbar {

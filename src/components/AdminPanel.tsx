@@ -43,13 +43,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ matchId }) => {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl paper-card border-[#B08D3B]/45 p-5 sm:p-6">
+      <div className="rounded-2xl kb-card p-5">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-serif-display text-lg font-bold text-[#112240] flex items-center gap-2">
-            <Shield className="h-4 w-4 text-[#B08D3B]" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-[var(--kb-text)] flex items-center gap-2">
+            <Shield className="h-4 w-4 text-[var(--kb-indigo)]" aria-hidden="true" />
             Match Director Controls
           </h2>
-          <span className="rounded-full bg-[#B08D3B]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8C6D23]">
+          <span className="rounded-full kb-pill-indigo px-2.5 py-0.5 text-[10px] font-bold uppercase">
             Admin Only
           </span>
         </div>
@@ -70,19 +70,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ matchId }) => {
               type="button"
               disabled={busy}
               onClick={() => runAction(btn.label, { outcome: btn.outcome, count: btn.count })}
-              className="rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3 py-2.5 text-xs font-semibold text-[#112240] hover:border-[#0B3D2E] hover:bg-[#0B3D2E] hover:text-[#F6F3EC] transition cursor-pointer disabled:opacity-40"
+              className="rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--kb-text)] hover:border-[#4F46E5] hover:bg-[var(--kb-indigo-soft)] hover:text-[var(--kb-indigo)] transition cursor-pointer disabled:opacity-40"
             >
               {btn.label}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => runAction(paused ? 'Resume' : 'Pause', { paused: !paused })}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0B3D2E] px-4 py-2 text-xs font-semibold text-[#F6F3EC] hover:bg-[#14533F] transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#4338CA] dark:bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3730A3] transition cursor-pointer"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
             {paused ? 'Resume Feed' : 'Pause Feed'}
@@ -92,7 +92,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ matchId }) => {
             type="button"
             disabled={busy}
             onClick={() => runAction('Reset match', { reset: true })}
-            className="inline-flex items-center gap-2 rounded-full border border-[#9E222B]/40 bg-[#9E222B]/8 px-4 py-2 text-xs font-semibold text-[#9E222B] hover:bg-[#9E222B] hover:text-white transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#BE123C]/35 bg-[var(--kb-crimson-soft)] px-4 py-2 text-xs font-semibold text-[var(--kb-crimson)] hover:bg-[#BE123C] hover:text-white transition cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Demo Match
@@ -100,7 +100,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ matchId }) => {
         </div>
 
         {statusMsg && (
-          <p role="status" className="mt-3 text-xs font-semibold text-[#0B3D2E]">
+          <p role="status" className="mt-3 text-xs font-semibold text-[var(--kb-emerald)]">
             {statusMsg}
           </p>
         )}
@@ -108,48 +108,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ matchId }) => {
 
       {health && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="rounded-2xl paper-card p-5">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#57534E] flex items-center gap-2 mb-3">
-              <Server className="h-3.5 w-3.5 text-[#0B3D2E]" />
+          <div className="rounded-2xl kb-card p-5">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--kb-text-muted)] flex items-center gap-2 mb-3">
+              <Server className="h-3.5 w-3.5 text-[var(--kb-indigo)]" />
               WebSocket Hub
             </h3>
-            <dl className="space-y-2 text-xs font-mono-num text-[#334155]">
+            <dl className="space-y-2 text-xs font-mono-num text-[var(--kb-text-secondary)]">
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Instance</dt>
-                <dd className="font-semibold text-[#112240]">{health.instanceId}</dd>
+                <dt className="text-[var(--kb-text-muted)]">Instance</dt>
+                <dd className="font-bold text-[var(--kb-text)]">{health.instanceId}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Pub/Sub</dt>
-                <dd className="font-semibold text-[#0B3D2E] uppercase">{health.pubsub.mode}</dd>
+                <dt className="text-[var(--kb-text-muted)]">Pub/Sub</dt>
+                <dd className="font-bold text-[var(--kb-emerald)] uppercase">{health.pubsub.mode}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Connections</dt>
-                <dd className="font-semibold text-[#112240]">{health.ws.totalConnections}</dd>
+                <dt className="text-[var(--kb-text-muted)]">Connections</dt>
+                <dd className="font-bold text-[var(--kb-text)]">{health.ws.totalConnections}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Uptime</dt>
+                <dt className="text-[var(--kb-text-muted)]">Uptime</dt>
                 <dd>{health.uptimeSec}s</dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-2xl paper-card p-5">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#57534E] flex items-center gap-2 mb-3">
-              <Sparkles className="h-3.5 w-3.5 text-[#B08D3B]" />
+          <div className="rounded-2xl kb-card p-5">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--kb-text-muted)] flex items-center gap-2 mb-3">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--kb-gold)]" />
               Google AI Studio
             </h3>
-            <dl className="space-y-2 text-xs text-[#334155]">
+            <dl className="space-y-2 text-xs text-[var(--kb-text-secondary)]">
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Provider</dt>
-                <dd className="font-semibold text-[#112240]">{health.ai.provider}</dd>
+                <dt className="text-[var(--kb-text-muted)]">Provider</dt>
+                <dd className="font-bold text-[var(--kb-text)]">{health.ai.provider}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Model</dt>
-                <dd className="font-mono-num font-semibold text-[#B08D3B]">{health.ai.model}</dd>
+                <dt className="text-[var(--kb-text-muted)]">Model</dt>
+                <dd className="font-mono-num font-bold text-[var(--kb-indigo)]">{health.ai.model}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#78716C]">Status</dt>
-                <dd className={health.ai.geminiConfigured ? 'text-[#0B3D2E] font-semibold' : 'text-[#78716C]'}>
+                <dt className="text-[var(--kb-text-muted)]">Status</dt>
+                <dd className={health.ai.geminiConfigured ? 'text-[var(--kb-emerald)] font-bold' : 'text-[var(--kb-text-muted)]'}>
                   {health.ai.geminiConfigured ? 'Active' : 'Grounded fallback'}
                 </dd>
               </div>

@@ -13,6 +13,7 @@ import {
 import { api, clearAuth, getStoredUser } from './api';
 import type { ActiveTab, User } from './types';
 import { useMatchStream } from './useMatchStream';
+import { useTheme } from './useTheme';
 import {
   playToneCue,
   requestWicketNotifications,
@@ -31,6 +32,7 @@ import { AuthModal } from './components/AuthModal';
 const DEMO_MATCH_ID = 'demo';
 
 export const App: React.FC = () => {
+  const { theme, toggleTheme } = useTheme();
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [activeTab, setActiveTab] = useState<ActiveTab>('live');
   const [authOpen, setAuthOpen] = useState(false);
@@ -95,7 +97,7 @@ export const App: React.FC = () => {
       if (mine) {
         pushToast({
           kind: 'prediction',
-          title: `Over ${payload.over} settled • +${mine.points} pts`,
+          title: `Over ${payload.over} scored • +${mine.points} pts`,
           body: `Actual ${mine.actualRuns} runs (${mine.actualBucket}).`,
         });
       }
@@ -113,7 +115,7 @@ export const App: React.FC = () => {
       kind: 'info',
       title: granted ? 'Wicket alerts enabled' : 'Notifications unavailable',
       body: granted
-        ? 'You will receive alerts whenever a wicket falls.'
+        ? 'You will receive alerts when a wicket falls.'
         : 'Browser permission denied or not supported.',
     });
   };
@@ -137,14 +139,14 @@ export const App: React.FC = () => {
 
   const renderToastStyle = () => {
     if (!toast) return '';
-    if (toast.kind === 'wicket') return 'border-[#9E222B] bg-[#9E222B] text-white';
-    if (toast.kind === 'boundary') return 'border-[#B08D3B] bg-[#0B3D2E] text-[#F6F3EC]';
-    if (toast.kind === 'prediction') return 'border-[#0B3D2E] bg-white text-[#0B3D2E]';
-    return 'border-[#DFD8C8] bg-white text-[#112240]';
+    if (toast.kind === 'wicket') return 'border-[#BE123C] bg-[#BE123C] text-white';
+    if (toast.kind === 'boundary') return 'border-[#4338CA] bg-[#4338CA] text-white';
+    if (toast.kind === 'prediction') return 'border-[#10B981]/50 bg-[var(--kb-surface)] text-[var(--kb-emerald)]';
+    return 'border-[var(--kb-border-strong)] bg-[var(--kb-surface)] text-[var(--kb-text)]';
   };
 
   return (
-    <div className="min-h-screen heritage-bg text-[#112240] flex flex-col">
+    <div className="min-h-screen kb-bg text-[var(--kb-text)] flex flex-col">
       <Header
         viewerCount={viewerCount}
         connection={connection}
@@ -153,6 +155,11 @@ export const App: React.FC = () => {
         notificationsEnabled={notificationsEnabled}
         soundEnabled={soundEnabled}
         instanceId={instanceId}
+        theme={theme}
+        activeTab={activeTab}
+        tabs={tabs}
+        onSelectTab={setActiveTab}
+        onToggleTheme={toggleTheme}
         onToggleNotifications={handleToggleNotifications}
         onToggleSound={() => setSoundEnabled((v) => !v)}
         onOpenAuth={() => setAuthOpen(true)}
@@ -163,10 +170,10 @@ export const App: React.FC = () => {
       {connection === 'offline' && (
         <div
           role="status"
-          className="border-b border-[#B08D3B]/35 bg-[#FCF8EE] px-4 py-2 text-center text-xs font-medium text-[#7A5D1A] flex items-center justify-center gap-2"
+          className="border-b border-[var(--kb-gold-fill)]/35 bg-[var(--kb-gold-soft)] px-4 py-2 text-center text-xs font-medium text-[var(--kb-gold)] flex items-center justify-center gap-2"
         >
           <WifiOff className="h-3.5 w-3.5" />
-          Offline — showing cached scorecard. Missed deliveries replay automatically on reconnect.
+          Offline — displaying cached scorecard. Missed deliveries replay automatically on reconnect.
         </div>
       )}
 
@@ -177,18 +184,16 @@ export const App: React.FC = () => {
           className="fixed top-20 right-4 sm:right-6 z-50 w-[calc(100%-32px)] max-w-sm"
         >
           <div
-            className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 shadow-xl animate-ball-pop ${renderToastStyle()}`}
+            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 shadow-xl animate-ball-pop ${renderToastStyle()}`}
           >
             <div className="min-w-0">
-              <div className="font-serif-display text-sm font-bold leading-snug">
-                {toast.title}
-              </div>
-              <div className="text-xs opacity-90 mt-0.5">{toast.body}</div>
+              <div className="text-xs font-bold leading-snug">{toast.title}</div>
+              <div className="text-[11px] opacity-90 mt-0.5">{toast.body}</div>
             </div>
             <button
               type="button"
               onClick={clearToast}
-              className="rounded-full p-1 hover:bg-black/10 cursor-pointer shrink-0"
+              className="rounded-md p-1 hover:bg-black/10 cursor-pointer shrink-0"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />
@@ -197,95 +202,66 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-[1300px] flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 pb-24 lg:pb-12">
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10">
         {loading && !scorecard ? (
-          <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading match centre">
-            <div className="h-80 rounded-3xl bg-white border border-[#E4DED0]" />
-            <div className="h-10 rounded-xl bg-white border border-[#E4DED0]" />
-            <div className="h-80 rounded-2xl bg-white border border-[#E4DED0]" />
+          <div className="space-y-5 animate-pulse" aria-busy="true" aria-label="Loading match centre">
+            <div className="h-72 rounded-2xl kb-card" />
+            <div className="h-80 rounded-2xl kb-card" />
           </div>
         ) : error && !scorecard ? (
-          <div className="rounded-2xl paper-card border-[#9E222B]/35 p-8 text-center max-w-md mx-auto mt-12">
-            <AlertTriangle className="h-7 w-7 text-[#9E222B] mx-auto mb-3" />
-            <h2 className="font-serif-display text-lg font-bold text-[#112240] mb-1">
-              Broadcast unavailable
+          <div className="rounded-2xl kb-card p-8 text-center max-w-md mx-auto mt-12">
+            <AlertTriangle className="h-7 w-7 text-[var(--kb-crimson)] mx-auto mb-3" />
+            <h2 className="text-base font-bold text-[var(--kb-text)] mb-1">
+              Match feed unavailable
             </h2>
-            <p className="text-xs text-[#57534E] mb-5">{error}</p>
+            <p className="text-xs text-[var(--kb-text-muted)] mb-5">{error}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-full bg-[#0B3D2E] px-5 py-2 text-xs font-semibold text-[#F6F3EC] cursor-pointer"
+              className="rounded-xl bg-[#4338CA] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Reconnect
+              Retry Connection
             </button>
           </div>
         ) : scorecard ? (
-          <div className="space-y-6">
-            <Scoreboard scorecard={scorecard} balls={balls} flash={lastFlash} />
+          <div className="space-y-5">
+            <Scoreboard scorecard={scorecard} balls={balls} flash={lastFlash} theme={theme} />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-8 space-y-5">
-                {/* Editorial Underline Tabs */}
-                <nav
-                  aria-label="Match Centre sections"
-                  className="hidden lg:flex items-center gap-7 border-b border-[#DED7C7]"
-                  role="tablist"
-                >
-                  {tabs.map((tab) => {
-                    const selected = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        role="tab"
-                        aria-selected={selected}
-                        type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`inline-flex items-center gap-2 pb-3 text-[12px] font-semibold uppercase tracking-[0.1em] border-b-2 transition cursor-pointer ${
-                          selected
-                            ? 'border-[#0B3D2E] text-[#0B3D2E]'
-                            : 'border-transparent text-[#78716C] hover:text-[#112240]'
-                        }`}
-                      >
-                        {tab.icon}
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-
-                <div>
-                  {activeTab === 'live' && <LiveFeed balls={balls} summaries={summaries} />}
-                  {activeTab === 'predict' && (
-                    <PredictPanel
-                      matchId={DEMO_MATCH_ID}
-                      scorecard={scorecard}
-                      leaderboard={leaderboard}
-                      user={user}
-                      onOpenAuth={() => setAuthOpen(true)}
-                      onNotify={(title, body) => pushToast({ kind: 'prediction', title, body })}
-                    />
-                  )}
-                  {activeTab === 'chat' && (
-                    <ChatPanel
-                      matchId={DEMO_MATCH_ID}
-                      messages={chat}
-                      user={user}
-                      onOpenAuth={() => setAuthOpen(true)}
-                      onMessageAccepted={(msg) =>
-                        setChat((prev) =>
-                          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
-                        )
-                      }
-                    />
-                  )}
-                  {activeTab === 'ask' && <AskAiPanel matchId={DEMO_MATCH_ID} />}
-                  {activeTab === 'scorecard' && <ScorecardPanel scorecard={scorecard} />}
-                  {activeTab === 'admin' && user?.role === 'admin' && (
-                    <AdminPanel matchId={DEMO_MATCH_ID} />
-                  )}
-                </div>
+            {/* Two-column layout matching Concept 1 */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-8">
+                {activeTab === 'live' && <LiveFeed balls={balls} summaries={summaries} />}
+                {activeTab === 'predict' && (
+                  <PredictPanel
+                    matchId={DEMO_MATCH_ID}
+                    scorecard={scorecard}
+                    leaderboard={leaderboard}
+                    user={user}
+                    onOpenAuth={() => setAuthOpen(true)}
+                    onNotify={(title, body) => pushToast({ kind: 'prediction', title, body })}
+                  />
+                )}
+                {activeTab === 'chat' && (
+                  <ChatPanel
+                    matchId={DEMO_MATCH_ID}
+                    messages={chat}
+                    user={user}
+                    onOpenAuth={() => setAuthOpen(true)}
+                    onMessageAccepted={(msg) =>
+                      setChat((prev) =>
+                        prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+                      )
+                    }
+                  />
+                )}
+                {activeTab === 'ask' && <AskAiPanel matchId={DEMO_MATCH_ID} />}
+                {activeTab === 'scorecard' && <ScorecardPanel scorecard={scorecard} />}
+                {activeTab === 'admin' && user?.role === 'admin' && (
+                  <AdminPanel matchId={DEMO_MATCH_ID} />
+                )}
               </div>
 
+              {/* Right Rail */}
               <aside className="hidden lg:block lg:col-span-4 space-y-5">
                 {activeTab !== 'predict' && (
                   <PredictPanel
@@ -317,12 +293,12 @@ export const App: React.FC = () => {
         ) : null}
       </main>
 
-      {/* Mobile Editorial Floating Dock */}
+      {/* Mobile Floating Dock */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-3 left-3 right-3 z-40"
       >
-        <div className="mx-auto max-w-md editorial-dock rounded-full p-1.5 flex items-center justify-between gap-1">
+        <div className="mx-auto max-w-md kb-dock rounded-2xl p-1.5 flex items-center justify-between gap-1">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -331,10 +307,10 @@ export const App: React.FC = () => {
                 type="button"
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-full py-2 px-1 text-[9px] font-semibold uppercase tracking-[0.06em] transition cursor-pointer ${
+                className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-2 px-1 text-[9px] font-semibold transition cursor-pointer ${
                   selected
-                    ? 'bg-[#0B3D2E] text-[#F6F3EC]'
-                    : 'text-[#78716C] hover:text-[#112240]'
+                    ? 'bg-[var(--kb-indigo-soft)] text-[var(--kb-indigo)]'
+                    : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
                 }`}
               >
                 {tab.icon}
@@ -353,7 +329,7 @@ export const App: React.FC = () => {
           pushToast({
             kind: 'info',
             title: `Welcome, ${authedUser.name}`,
-            body: `Signed in with ${authedUser.role} privileges.`,
+            body: `Signed in with ${authedUser.role} access.`,
           });
         }}
       />
