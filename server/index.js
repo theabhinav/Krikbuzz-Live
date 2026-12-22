@@ -21,6 +21,22 @@ async function main() {
 
   server.on('request', app);
 
+  server.on('error', async (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(
+        `\n[error] Port ${config.port} is already in use.\n` +
+          `        Another server instance is already running on http://localhost:${config.port}.\n` +
+          `        Stop that process, or run with a different port: node server/index.js --port=4001\n`
+      );
+    } else {
+      console.error('\n[error] Server failed to start:', err);
+    }
+    simulator.stop();
+    wsHub.close();
+    await pubsub.close();
+    process.exit(1);
+  });
+
   server.listen(config.port, () => {
     console.log(
       `\n🏏 Krikbuzz Live [${config.instanceId}] running on http://localhost:${config.port}`

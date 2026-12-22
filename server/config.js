@@ -17,7 +17,7 @@ const simFromArg = parseCliArg('simulator');
 
 export const config = {
   rootDir: ROOT_DIR,
-  port: Number(portFromArg ?? process.env.PORT ?? 4000),
+  port: Number(portFromArg || process.env.PORT) || 4000,
   instanceId: instanceFromArg ?? process.env.INSTANCE_ID ?? 'hub-1',
   nodeEnv: process.env.NODE_ENV ?? 'development',
   jwtSecret:

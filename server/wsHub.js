@@ -19,6 +19,11 @@ export class MatchWebSocketHub {
     });
 
     this.wss.on('connection', (ws, req) => this.handleConnection(ws, req));
+    this.wss.on('error', (err) => {
+      if (err.code !== 'EADDRINUSE') {
+        console.error('[ws-error]', err);
+      }
+    });
 
     // Periodic heartbeat to cull dead/zombie sockets promptly
     this.heartbeatTimer = setInterval(() => {

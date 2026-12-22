@@ -154,7 +154,7 @@ sequenceDiagram
 
 ---
 
-## 7. Horizontal Scaling with Redis (`server/pubsub.js`, `docker-compose.yml`)
+## 7. Horizontal Scaling with Redis (`server/pubsub.js`)
 
 - When `REDIS_URL` is configured, `MatchPubSub` opens dedicated publisher and subscriber clients using `pSubscribe('krikbuzz:match:*')`.
 - When `REDIS_URL` is unset, it cleanly falls back to an in-process `EventEmitter`.

@@ -16,7 +16,7 @@
   - One-line asynchronous AI commentary per delivery (never blocks the live feed).
   - *"Ask the match"* Q&A backed by computed match facts + strict numeric verification guardrail (refuses unanswerable questions).
   - Auto-generated innings summary with 3 factual highlights when an innings concludes.
-- **Bonus & Scaling (`G1`)**: Redis Pub/Sub multi-instance adapter (`docker-compose.yml`), offline PWA scorecard cache (`sw.js`), wicket push notifications + sound cues, and Voice *"Ask the match"* (Web Speech API).
+- **Bonus & Scaling (`G1`)**: Redis Pub/Sub multi-instance adapter, offline PWA scorecard cache (`sw.js`), wicket push notifications + sound cues, and Voice *"Ask the match"* (Web Speech API).
 
 ---
 
@@ -77,10 +77,7 @@ Without `GEMINI_API_KEY`, the server seamlessly uses its deterministic grounded 
 ## Multi-Instance Scaling with Redis Pub/Sub (G1)
 
 ```bash
-# Option A: Docker Compose (Redis + hub-1 on :4001 + hub-2 on :4002)
-docker compose up
-
-# Option B: Local Redis on :6379
+# With Redis running locally on :6379
 REDIS_URL=redis://localhost:6379 npm run start:cluster:1
 REDIS_URL=redis://localhost:6379 SIMULATOR_ENABLED=false npm run start:cluster:2
 ```
@@ -129,7 +126,6 @@ Latest verified results (`node scripts/full-audit.js`):
 ## Documentation
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — System design, data model, replay protocol, AI grounding guardrails, 3D stadium architecture, and 100k-fan scaling blueprint.
-- [DESIGN.md](./DESIGN.md) — Stitch design reference and visual tokens.
 
 ---
 
@@ -161,7 +157,6 @@ Latest verified results (`node scripts/full-audit.js`):
 ├── scripts/
 │   ├── loadtest.js      # 50-client WS load & replay verification
 │   └── full-audit.js    # 100-client full M1–M6 & tab-dedupe audit
-├── docker-compose.yml   # Redis + 2-instance horizontal scaling demo (G1)
 └── ARCHITECTURE.md
 ```
 
