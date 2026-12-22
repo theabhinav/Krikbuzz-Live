@@ -1,16 +1,16 @@
 import http from 'node:http';
 import { config } from './config.js';
-import { getDb } from './db.js';
+import { getDb, getStorageStatus } from './db.js';
 import { MatchPubSub } from './pubsub.js';
 import { MatchWebSocketHub } from './wsHub.js';
 import { MatchSimulator } from './simulator.js';
 import { createApp } from './app.js';
 
 async function main() {
-  // Initialize SQLite schema & defaults
-  getDb();
+  // Initialize DB schema & defaults (PostgreSQL if DATABASE_URL is set, SQLite WAL otherwise)
+  await getDb();
 
-  // Initialize pub/sub bus (Redis when REDIS_URL is configured, local fallback otherwise)
+  // Initialize pub/sub bus (Redis / Upstash when configured, local fallback otherwise)
   const pubsub = new MatchPubSub();
   await pubsub.init();
 
@@ -21,17 +21,18 @@ async function main() {
 
   server.on('request', app);
 
-  server.listen(config.port, () => {
+  server.listen(config.port, async () => {
     console.log(
       `\n🏏 Krikbuzz Live [${config.instanceId}] running on http://localhost:${config.port}`
     );
     console.log(`   WebSocket: ws://localhost:${config.port}/ws?matchId=demo`);
+    console.log(`   Storage:   ${getStorageStatus().dialect}`);
     console.log(`   Pub/Sub:   ${pubsub.getStatus().mode}`);
     console.log(
       `   AI Engine: ${config.geminiApiKey ? `Google AI Studio (${config.geminiModel})` : 'Grounded fallback (set GEMINI_API_KEY in .env for Gemini)'}`
     );
     console.log(`   Admin:     ${config.adminEmail} (seeded from env/default)\n`);
-    simulator.start();
+    await simulator.start({ demandDriven: false });
   });
 
   const shutdown = async () => {

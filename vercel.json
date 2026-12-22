@@ -1,7 +1,21 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/server.js": {
+      "maxDuration": 300
+    }
+  },
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|icons/|manifest\\.webmanifest|sw\\.js).*)",
+      "source": "/api/(.*)",
+      "destination": "/api/server.js"
+    },
+    {
+      "source": "/ws",
+      "destination": "/api/server.js"
+    },
+    {
+      "source": "/((?!api/|ws|assets/|images/|icons/|manifest\\.webmanifest|sw\\.js).*)",
       "destination": "/index.html"
     }
   ],

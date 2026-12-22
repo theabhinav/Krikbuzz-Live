@@ -4,7 +4,9 @@ import {
   getDb,
   getAllMatchBalls,
   getLastSeq,
+  getLatestBallMeta,
   getMatchRow,
+  isUniqueConstraintError,
 } from './db.js';
 import {
   DEMO_MATCH_META,
@@ -89,13 +91,18 @@ function getNextCreaseState(matchRow, balls, scorecard) {
     nonStriker = prev.nonStriker;
 
     // Rotate strike on odd batter runs (or odd bye/leg-bye)
-    if (prev.runsBatter % 2 === 1 || ((prev.extraType === 'b' || prev.extraType === 'lb') && prev.extras % 2 === 1)) {
+    if (
+      prev.runsBatter % 2 === 1 ||
+      ((prev.extraType === 'b' || prev.extraType === 'lb') && prev.extras % 2 === 1)
+    ) {
       [striker, nonStriker] = [nonStriker, striker];
     }
 
     // Replace dismissed batter
     if (prev.isWicket) {
-      const nextBatter = battingSquad.find((p) => !outSet.has(p) && p !== striker && p !== nonStriker);
+      const nextBatter = battingSquad.find(
+        (p) => !outSet.has(p) && p !== striker && p !== nonStriker
+      );
       if (nextBatter) {
         if (prev.dismissedBatter === nonStriker) nonStriker = nextBatter;
         else striker = nextBatter;
@@ -137,37 +144,134 @@ export class MatchSimulator {
     this.timer = null;
     this.paused = false;
     this.matchId = config.demoMatchId;
+    this.tickInFlight = false;
+    this.bootstrapped = false;
+    this.lastSeenSeq = 0;
   }
 
-  start() {
+  async ensureBootstrapped() {
+    if (this.bootstrapped) return;
+    const db = await getDb();
+    const lastSeq = await getLastSeq(db, this.matchId);
+    if (lastSeq === 0) {
+      console.log('[simulator] Bootstrapping initial balls for live demo match...');
+      for (let i = 0; i < 14; i++) {
+        await this.recordNextBall(this.matchId, { skipBroadcast: true, skipAi: true });
+      }
+    }
+    this.bootstrapped = true;
+  }
+
+  async start({ demandDriven = config.isVercel } = {}) {
     if (!config.simulatorEnabled) {
       console.log('[simulator] Disabled via SIMULATOR_ENABLED=false');
       return;
     }
 
-    // Seed an exciting live opening state on a brand-new DB so the match feels alive immediately
-    const db = getDb();
-    if (getLastSeq(db, this.matchId) === 0) {
-      console.log('[simulator] Bootstrapping initial balls for live demo match...');
-      for (let i = 0; i < 14; i++) {
-        this.recordNextBall(this.matchId, { skipBroadcast: true, skipAi: true });
-      }
+    await this.ensureBootstrapped();
+
+    if (demandDriven) {
+      console.log(
+        `[simulator] Demand-driven mode ready for "${this.matchId}" (${config.simulatorIntervalMs}ms while viewers connected; zero idle quota burn)`
+      );
+      return;
     }
 
-    if (this.timer) clearInterval(this.timer);
+    this.startLoop();
+  }
+
+  startLoop() {
+    if (!config.simulatorEnabled || this.timer) return;
     this.timer = setInterval(() => {
       if (this.paused) return;
-      try {
-        this.recordNextBall(this.matchId);
-      } catch (err) {
-        console.error('[simulator] Tick failed:', err.message);
-      }
+      void this.runSafeTick();
     }, config.simulatorIntervalMs);
     this.timer.unref?.();
 
     console.log(
       `[simulator] Driving match "${this.matchId}" every ${config.simulatorIntervalMs}ms (looping forever)`
     );
+  }
+
+  /**
+   * Called by wsHub when active connections transition 0 -> 1 or 1 -> 0.
+   * Ensures zero idle CPU/DB/Redis/Gemini burn on serverless platforms (stays well inside free tier).
+   */
+  handleViewerActivity(activeConnections) {
+    if (!config.simulatorEnabled || !config.isVercel) return;
+    if (activeConnections > 0) {
+      if (!this.timer) {
+        this.startLoop();
+        void this.catchUpIfStale(this.matchId);
+      }
+    } else if (this.timer) {
+      this.stop();
+      console.log('[simulator] All viewers disconnected — paused ticker to save quota.');
+    }
+  }
+
+  async runSafeTick() {
+    if (this.tickInFlight || this.paused) return;
+    this.tickInFlight = true;
+    try {
+      // Distributed lease so only one serverless instance writes each tick
+      const leaseTtl = Math.max(1500, config.simulatorIntervalMs - 250);
+      const isLeader = this.pubsub?.tryAcquireSimLease
+        ? await this.pubsub.tryAcquireSimLease(this.matchId, leaseTtl)
+        : true;
+
+      if (isLeader) {
+        await this.recordNextBall(this.matchId);
+      } else if (this.pubsub?.mode !== 'redis') {
+        // Without TCP Redis Pub/Sub, sync any ball written by the leader instance from DB
+        await this.syncLatestFromDb(this.matchId);
+      }
+    } catch (err) {
+      console.error('[simulator] Tick failed:', err.message);
+    } finally {
+      this.tickInFlight = false;
+    }
+  }
+
+  async syncLatestFromDb(matchId = this.matchId) {
+    const db = await getDb();
+    const meta = await getLatestBallMeta(db, matchId);
+    if (!meta || meta.seq <= this.lastSeenSeq) return;
+    const match = await getMatchRow(db, matchId);
+    if (!match) return;
+    const allBalls = await getAllMatchBalls(db, matchId);
+    const scorecard = computeScorecard(match, allBalls);
+    const newBalls = allBalls.filter((b) => b.seq > this.lastSeenSeq);
+    this.lastSeenSeq = meta.seq;
+    for (const ball of newBalls) {
+      await this.pubsub?.publish(matchId, {
+        type: 'ball',
+        seq: ball.seq,
+        matchId,
+        ball,
+        scorecard,
+      });
+    }
+  }
+
+  /**
+   * For serverless REST/WS cold wakeups: if demo match hasn't ticked recently, generate next ball right away
+   * so evaluators and fans ALWAYS see a live advancing match.
+   */
+  async catchUpIfStale(matchId = this.matchId) {
+    if (!config.simulatorEnabled || this.paused || matchId !== config.demoMatchId) return;
+    if (this.tickInFlight) return;
+    try {
+      await this.ensureBootstrapped();
+      const db = await getDb();
+      const meta = await getLatestBallMeta(db, matchId);
+      const ageMs = meta?.timestamp ? Date.now() - Date.parse(meta.timestamp) : Infinity;
+      if (ageMs >= Math.max(2200, config.simulatorIntervalMs)) {
+        await this.runSafeTick();
+      }
+    } catch (err) {
+      console.warn('[simulator] catchUpIfStale failed:', err.message);
+    }
   }
 
   stop() {
@@ -177,18 +281,19 @@ export class MatchSimulator {
     }
   }
 
-  resetMatch(matchId = this.matchId) {
-    const db = getDb();
-    db.prepare('DELETE FROM balls WHERE match_id = ?').run(matchId);
-    db.prepare('DELETE FROM predictions WHERE match_id = ?').run(matchId);
-    db.prepare('DELETE FROM innings_summaries WHERE match_id = ?').run(matchId);
-    db.prepare(`UPDATE matches SET status = 'live', updated_at = ? WHERE id = ?`).run(
+  async resetMatch(matchId = this.matchId) {
+    const db = await getDb();
+    await db.run('DELETE FROM balls WHERE match_id = ?', [matchId]);
+    await db.run('DELETE FROM predictions WHERE match_id = ?', [matchId]);
+    await db.run('DELETE FROM innings_summaries WHERE match_id = ?', [matchId]);
+    await db.run(`UPDATE matches SET status = 'live', updated_at = ? WHERE id = ?`, [
       new Date().toISOString(),
-      matchId
-    );
-    const match = getMatchRow(db, matchId);
+      matchId,
+    ]);
+    this.lastSeenSeq = 0;
+    const match = await getMatchRow(db, matchId);
     const scorecard = computeScorecard(match, []);
-    this.pubsub?.publish(matchId, {
+    await this.pubsub?.publish(matchId, {
       type: 'reset',
       matchId,
       scorecard,
@@ -197,201 +302,216 @@ export class MatchSimulator {
     return scorecard;
   }
 
-  recordNextBall(matchId = this.matchId, options = {}) {
+  async recordNextBall(matchId = this.matchId, options = {}) {
     const { forcedOutcome = null, skipBroadcast = false, skipAi = false } = options;
-    const db = getDb();
-    const match = getMatchRow(db, matchId);
-    if (!match) {
-      throw new Error(`Match "${matchId}" not found.`);
-    }
+    const db = await getDb();
 
-    let balls = getAllMatchBalls(db, matchId);
-    let scorecard = computeScorecard(match, balls);
-
-    // Loop forever on demo match once completed
-    if (scorecard.status === 'completed') {
-      if (matchId === config.demoMatchId) {
-        this.resetMatch(matchId);
-        balls = [];
-        scorecard = computeScorecard(getMatchRow(db, matchId), balls);
-      } else {
-        throw new Error('Match is already completed.');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const match = await getMatchRow(db, matchId);
+      if (!match) {
+        throw new Error(`Match "${matchId}" not found.`);
       }
-    }
 
-    const crease = getNextCreaseState(match, balls, scorecard);
-    const outcome = chooseDeliveryOutcome(forcedOutcome);
-    const nextSeq = getLastSeq(db, matchId) + 1;
-    const nextLegalTotal = crease.legalBallsInInnings + (outcome.isLegal ? 1 : 0);
-    const ballInOver = outcome.isLegal
-      ? ((nextLegalTotal - 1) % 6) + 1
-      : (crease.legalBallsInInnings % 6);
-    const overLabel = outcome.isLegal
-      ? formatOvers(nextLegalTotal)
-      : `${Math.floor(crease.legalBallsInInnings / 6)}.${crease.legalBallsInInnings % 6}`;
+      let balls = await getAllMatchBalls(db, matchId);
+      let scorecard = computeScorecard(match, balls);
 
-    const totalRuns = outcome.runsBatter + outcome.extras;
-    const dismissalType = outcome.isWicket ? pick(DISMISSAL_TYPES) : null;
-    const dismissedBatter = outcome.isWicket ? crease.striker : null;
-    const fielder = outcome.isWicket && ['caught', 'run out', 'stumped'].includes(dismissalType)
-      ? crease.fielder
-      : null;
-    const shotZone = pick(SHOT_ZONES);
-    const now = new Date().toISOString();
+      // Loop forever on demo match once completed
+      if (scorecard.status === 'completed') {
+        if (matchId === config.demoMatchId) {
+          await this.resetMatch(matchId);
+          balls = [];
+          scorecard = computeScorecard(await getMatchRow(db, matchId), balls);
+        } else {
+          throw new Error('Match is already completed.');
+        }
+      }
 
-    const rawSummary = outcome.isWicket
-      ? `W! ${crease.bowler} to ${crease.striker}, ${dismissalType}`
-      : outcome.extraType
-        ? `${outcome.eventCode} — ${crease.bowler} to ${crease.striker}, ${totalRuns} run${totalRuns === 1 ? '' : 's'}`
-        : `${crease.bowler} to ${crease.striker}, ${outcome.runsBatter} run${outcome.runsBatter === 1 ? '' : 's'}`;
+      const crease = getNextCreaseState(match, balls, scorecard);
+      const outcome = chooseDeliveryOutcome(forcedOutcome);
+      const nextSeq = (await getLastSeq(db, matchId)) + 1;
+      const nextLegalTotal = crease.legalBallsInInnings + (outcome.isLegal ? 1 : 0);
+      const ballInOver = outcome.isLegal
+        ? ((nextLegalTotal - 1) % 6) + 1
+        : crease.legalBallsInInnings % 6;
+      const overLabel = outcome.isLegal
+        ? formatOvers(nextLegalTotal)
+        : `${Math.floor(crease.legalBallsInInnings / 6)}.${crease.legalBallsInInnings % 6}`;
 
-    // Immediate grounded commentary placeholder so feed is rich instantly & never blocked
-    const initialCommentary = null;
+      const totalRuns = outcome.runsBatter + outcome.extras;
+      const dismissalType = outcome.isWicket ? pick(DISMISSAL_TYPES) : null;
+      const dismissedBatter = outcome.isWicket ? crease.striker : null;
+      const fielder =
+        outcome.isWicket && ['caught', 'run out', 'stumped'].includes(dismissalType)
+          ? crease.fielder
+          : null;
+      const shotZone = pick(SHOT_ZONES);
+      const now = new Date().toISOString();
 
-    db.prepare(
-      `INSERT INTO balls (
-        match_id, seq, innings, over_num, ball_in_over, over_label, is_legal,
-        batter, non_striker, bowler, runs_batter, extras, extra_type, total_runs,
-        is_wicket, dismissal_type, dismissed_batter, fielder,
-        event_code, raw_summary, commentary, commentary_source, shot_zone, timestamp
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      matchId,
-      nextSeq,
-      crease.innings,
-      crease.overNum,
-      ballInOver,
-      overLabel,
-      outcome.isLegal ? 1 : 0,
-      crease.striker,
-      crease.nonStriker,
-      crease.bowler,
-      outcome.runsBatter,
-      outcome.extras,
-      outcome.extraType,
-      totalRuns,
-      outcome.isWicket ? 1 : 0,
-      dismissalType,
-      dismissedBatter,
-      fielder,
-      outcome.eventCode,
-      rawSummary,
-      initialCommentary,
-      null,
-      shotZone,
-      now
-    );
+      const rawSummary = outcome.isWicket
+        ? `W! ${crease.bowler} to ${crease.striker}, ${dismissalType}`
+        : outcome.extraType
+          ? `${outcome.eventCode} — ${crease.bowler} to ${crease.striker}, ${totalRuns} run${totalRuns === 1 ? '' : 's'}`
+          : `${crease.bowler} to ${crease.striker}, ${outcome.runsBatter} run${outcome.runsBatter === 1 ? '' : 's'}`;
 
-    const ball = {
-      seq: nextSeq,
-      matchId,
-      innings: crease.innings,
-      over: crease.overNum,
-      ballInOver,
-      overLabel,
-      isLegal: outcome.isLegal,
-      batter: crease.striker,
-      nonStriker: crease.nonStriker,
-      bowler: crease.bowler,
-      runsBatter: outcome.runsBatter,
-      extras: outcome.extras,
-      extraType: outcome.extraType,
-      runs: totalRuns,
-      totalRuns,
-      isWicket: outcome.isWicket,
-      dismissalType,
-      dismissedBatter,
-      fielder,
-      eventCode: outcome.eventCode,
-      rawSummary,
-      commentary: initialCommentary,
-      commentarySource: null,
-      shotZone,
-      timestamp: now,
-    };
+      const initialCommentary = null;
 
-    const updatedBalls = [...balls, ball];
-    const updatedScorecard = computeScorecard(match, updatedBalls);
-    const updatedInn = updatedScorecard.innings[crease.innings - 1];
-
-    db.prepare('UPDATE matches SET status = ?, updated_at = ? WHERE id = ?').run(
-      updatedScorecard.status,
-      now,
-      matchId
-    );
-
-    // 1. Score completed over predictions immediately when the 6th legal ball lands or innings ends
-    const overCompleted =
-      (outcome.isLegal && nextLegalTotal % 6 === 0) || updatedInn.completed;
-    let predictionResults = [];
-    if (overCompleted) {
-      const overEntry = updatedInn.oversSummary.find((o) => o.over === crease.overNum);
-      if (overEntry) {
-        predictionResults = scoreCompletedOver(
-          db,
-          matchId,
-          crease.innings,
-          crease.overNum,
-          overEntry.runs
+      try {
+        await db.run(
+          `INSERT INTO balls (
+            match_id, seq, innings, over_num, ball_in_over, over_label, is_legal,
+            batter, non_striker, bowler, runs_batter, extras, extra_type, total_runs,
+            is_wicket, dismissal_type, dismissed_batter, fielder,
+            event_code, raw_summary, commentary, commentary_source, shot_zone, timestamp
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            matchId,
+            nextSeq,
+            crease.innings,
+            crease.overNum,
+            ballInOver,
+            overLabel,
+            outcome.isLegal ? 1 : 0,
+            crease.striker,
+            crease.nonStriker,
+            crease.bowler,
+            outcome.runsBatter,
+            outcome.extras,
+            outcome.extraType,
+            totalRuns,
+            outcome.isWicket ? 1 : 0,
+            dismissalType,
+            dismissedBatter,
+            fielder,
+            outcome.eventCode,
+            rawSummary,
+            initialCommentary,
+            null,
+            shotZone,
+            now,
+          ]
         );
+      } catch (err) {
+        // Safe retry if another serverless instance inserted the same seq simultaneously
+        if (isUniqueConstraintError(err) && attempt < 2) {
+          continue;
+        }
+        throw err;
       }
-    }
 
-    // 2. Immediately fan out the ball over WebSocket / Redis Pub/Sub (NEVER waits for AI!)
-    if (!skipBroadcast && this.pubsub) {
-      this.pubsub.publish(matchId, {
-        type: 'ball',
-        seq: ball.seq,
+      this.lastSeenSeq = nextSeq;
+
+      const ball = {
+        seq: nextSeq,
         matchId,
-        ball,
-        scorecard: updatedScorecard,
-      });
+        innings: crease.innings,
+        over: crease.overNum,
+        ballInOver,
+        overLabel,
+        isLegal: outcome.isLegal,
+        batter: crease.striker,
+        nonStriker: crease.nonStriker,
+        bowler: crease.bowler,
+        runsBatter: outcome.runsBatter,
+        extras: outcome.extras,
+        extraType: outcome.extraType,
+        runs: totalRuns,
+        totalRuns,
+        isWicket: outcome.isWicket,
+        dismissalType,
+        dismissedBatter,
+        fielder,
+        eventCode: outcome.eventCode,
+        rawSummary,
+        commentary: initialCommentary,
+        commentarySource: null,
+        shotZone,
+        timestamp: now,
+      };
 
-      if (predictionResults.length > 0) {
-        this.pubsub.publish(matchId, {
-          type: 'prediction_result',
-          matchId,
-          innings: crease.innings,
-          over: crease.overNum,
-          results: predictionResults,
-        });
-        this.pubsub.publish(matchId, {
-          type: 'leaderboard',
-          matchId,
-          leaderboard: getLeaderboard(db, matchId),
-        });
+      const updatedBalls = [...balls, ball];
+      const updatedScorecard = computeScorecard(match, updatedBalls);
+      const updatedInn = updatedScorecard.innings[crease.innings - 1];
+
+      await db.run('UPDATE matches SET status = ?, updated_at = ? WHERE id = ?', [
+        updatedScorecard.status,
+        now,
+        matchId,
+      ]);
+
+      // 1. Score completed over predictions immediately when the 6th legal ball lands or innings ends
+      const overCompleted =
+        (outcome.isLegal && nextLegalTotal % 6 === 0) || updatedInn.completed;
+      let predictionResults = [];
+      if (overCompleted) {
+        const overEntry = updatedInn.oversSummary.find((o) => o.over === crease.overNum);
+        if (overEntry) {
+          predictionResults = await scoreCompletedOver(
+            db,
+            matchId,
+            crease.innings,
+            crease.overNum,
+            overEntry.runs
+          );
+        }
       }
-    }
 
-    // 3. Fire-and-forget AI commentary (M6a: never blocks live feed)
-    if (!skipAi) {
-      this.enrichCommentaryAsync(matchId, ball);
-    }
+      // 2. Immediately fan out the ball over WebSocket / Redis Pub/Sub (NEVER waits for AI!)
+      if (!skipBroadcast && this.pubsub) {
+        await this.pubsub.publish(matchId, {
+          type: 'ball',
+          seq: ball.seq,
+          matchId,
+          ball,
+          scorecard: updatedScorecard,
+        });
 
-    // 4. G2: Fire-and-forget AI innings summary when an innings ends
-    if (updatedInn.completed && !skipAi) {
-      const existingSummary = db
-        .prepare('SELECT id FROM innings_summaries WHERE match_id = ? AND innings = ?')
-        .get(matchId, crease.innings);
-      if (!existingSummary) {
-        this.generateInningsSummaryAsync(matchId, updatedInn);
+        if (predictionResults.length > 0) {
+          await this.pubsub.publish(matchId, {
+            type: 'prediction_result',
+            matchId,
+            innings: crease.innings,
+            over: crease.overNum,
+            results: predictionResults,
+          });
+          await this.pubsub.publish(matchId, {
+            type: 'leaderboard',
+            matchId,
+            leaderboard: await getLeaderboard(db, matchId),
+          });
+        }
       }
+
+      // 3. Fire-and-forget AI commentary (M6a: never blocks live feed)
+      if (!skipAi) {
+        void this.enrichCommentaryAsync(matchId, ball);
+      }
+
+      // 4. G2: Fire-and-forget AI innings summary when an innings ends
+      if (updatedInn.completed && !skipAi) {
+        const existingSummary = await db.get(
+          'SELECT id FROM innings_summaries WHERE match_id = ? AND innings = ?',
+          [matchId, crease.innings]
+        );
+        if (!existingSummary) {
+          void this.generateInningsSummaryAsync(matchId, updatedInn);
+        }
+      }
+
+      return { ball, scorecard: updatedScorecard, predictionResults };
     }
 
-    return { ball, scorecard: updatedScorecard, predictionResults };
+    throw new Error('Failed to record ball due to concurrent sequence contention.');
   }
 
   async enrichCommentaryAsync(matchId, ball) {
     try {
       const result = await generateBallCommentary(ball);
-      const db = getDb();
-      db.prepare('UPDATE balls SET commentary = ?, commentary_source = ? WHERE match_id = ? AND seq = ?').run(
-        result.text,
-        result.source,
-        matchId,
-        ball.seq
+      const db = await getDb();
+      await db.run(
+        'UPDATE balls SET commentary = ?, commentary_source = ? WHERE match_id = ? AND seq = ?',
+        [result.text, result.source, matchId, ball.seq]
       );
-      this.pubsub?.publish(matchId, {
+      await this.pubsub?.publish(matchId, {
         type: 'commentary',
         matchId,
         seq: ball.seq,
@@ -408,24 +528,26 @@ export class MatchSimulator {
       const summary = await generateInningsSummary(inn);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
-      const db = getDb();
-      db.prepare(
-        `INSERT OR IGNORE INTO innings_summaries
+      const db = await getDb();
+      await db.run(
+        `INSERT INTO innings_summaries
          (id, match_id, innings, batting_team, score_line, headline, highlights_json, source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        id,
-        matchId,
-        inn.innings,
-        inn.battingTeam.name,
-        inn.scoreLine,
-        summary.headline,
-        JSON.stringify(summary.highlights),
-        summary.source,
-        now
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (match_id, innings) DO NOTHING`,
+        [
+          id,
+          matchId,
+          inn.innings,
+          inn.battingTeam.name,
+          inn.scoreLine,
+          summary.headline,
+          JSON.stringify(summary.highlights),
+          summary.source,
+          now,
+        ]
       );
 
-      this.pubsub?.publish(matchId, {
+      await this.pubsub?.publish(matchId, {
         type: 'innings_summary',
         matchId,
         summary: {

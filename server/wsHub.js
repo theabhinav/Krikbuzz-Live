@@ -1,16 +1,24 @@
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { getDb, getAllMatchBalls, getBallsSince, getMatchRow, getInningsSummaries } from './db.js';
+import {
+  getDb,
+  getAllMatchBalls,
+  getBallsSince,
+  getMatchRow,
+  getInningsSummaries,
+} from './db.js';
 import { computeScorecard } from './cricket.js';
 import { getLeaderboard } from './predictions.js';
 import { config } from './config.js';
 
 export class MatchWebSocketHub {
-  constructor(server, pubsub) {
+  constructor(server, pubsub, options = {}) {
     this.pubsub = pubsub;
+    this.onActiveChange = options.onActiveChange ?? null;
+    this.ensureReady = options.ensureReady ?? null;
     this.rooms = new Map(); // matchId -> Set<clientState>
     this.unsubscribers = new Map(); // matchId -> fn
-    this.snapshotCache = new Map(); // matchId -> { ts, payload }
+    this.snapshotCache = new Map(); // matchId -> { ts, data }
     this.presenceTimers = new Map(); // matchId -> timeout
     this.wss = new WebSocketServer({
       server,
@@ -18,7 +26,9 @@ export class MatchWebSocketHub {
       perMessageDeflate: false, // Minimize latency & CPU overhead at high fan-out
     });
 
-    this.wss.on('connection', (ws, req) => this.handleConnection(ws, req));
+    this.wss.on('connection', (ws, req) => {
+      void this.handleConnection(ws, req);
+    });
 
     // Periodic heartbeat to cull dead/zombie sockets promptly
     this.heartbeatTimer = setInterval(() => {
@@ -40,6 +50,14 @@ export class MatchWebSocketHub {
     this.heartbeatTimer.unref?.();
   }
 
+  getTotalConnections() {
+    let total = 0;
+    for (const room of this.rooms.values()) {
+      total += room.size;
+    }
+    return total;
+  }
+
   getUniqueViewerCount(matchId) {
     const room = this.rooms.get(matchId);
     if (!room) return 0;
@@ -50,18 +68,20 @@ export class MatchWebSocketHub {
     return unique.size;
   }
 
-  getSnapshotData(matchId) {
+  async getSnapshotData(matchId) {
     const cached = this.snapshotCache.get(matchId);
     if (cached && Date.now() - cached.ts < 2000) {
       return cached.data;
     }
-    const db = getDb();
-    const match = getMatchRow(db, matchId);
+    const db = await getDb();
+    const match = await getMatchRow(db, matchId);
     if (!match) return null;
-    const allBalls = getAllMatchBalls(db, matchId);
+    const [allBalls, leaderboard, summaries] = await Promise.all([
+      getAllMatchBalls(db, matchId),
+      getLeaderboard(db, matchId),
+      getInningsSummaries(db, matchId),
+    ]);
     const scorecard = computeScorecard(match, allBalls);
-    const leaderboard = getLeaderboard(db, matchId);
-    const summaries = getInningsSummaries(db, matchId);
     const data = {
       scorecard,
       leaderboard,
@@ -147,7 +167,7 @@ export class MatchWebSocketHub {
     }
   }
 
-  handleConnection(ws, req) {
+  async handleConnection(ws, req) {
     const url = new URL(req.url || '/ws', 'http://localhost');
     const matchId = (url.searchParams.get('matchId') || config.demoMatchId).trim();
     const hasSinceParam = url.searchParams.has('since');
@@ -157,14 +177,6 @@ export class MatchWebSocketHub {
     const tabIdParam = (url.searchParams.get('tabId') || '').trim().slice(0, 64);
     const viewerId = clientIdParam || `sock-${crypto.randomUUID()}`;
     const tabId = tabIdParam || null;
-
-    const db = getDb();
-    const match = getMatchRow(db, matchId);
-    if (!match) {
-      this.safeSend(ws, JSON.stringify({ type: 'error', error: `Match "${matchId}" not found.` }));
-      ws.close(1008, 'Match not found');
-      return;
-    }
 
     if (!this.rooms.has(matchId)) {
       this.rooms.set(matchId, new Set());
@@ -195,6 +207,7 @@ export class MatchWebSocketHub {
       replaying: true,
       buffer: [],
       lastSentSeq: sinceSeq ?? 0,
+      closed: false,
     };
     room.add(client);
 
@@ -214,81 +227,119 @@ export class MatchWebSocketHub {
     });
 
     ws.on('close', () => {
-      const room = this.rooms.get(matchId);
-      if (room) {
-        room.delete(client);
+      client.closed = true;
+      const r = this.rooms.get(matchId);
+      if (r) {
+        r.delete(client);
       }
       this.cleanupRoomIfEmpty(matchId);
       this.schedulePresenceBroadcast(matchId);
+      this.onActiveChange?.(this.getTotalConnections());
     });
 
-    // Step 1: Send initial cached snapshot (scorecard + meta + unique viewer count)
-    const snap = this.getSnapshotData(matchId);
-    const viewerCount = this.getUniqueViewerCount(matchId);
-    const socketCount = this.rooms.get(matchId)?.size ?? 1;
+    try {
+      if (this.ensureReady) {
+        await this.ensureReady();
+      }
 
-    this.safeSend(
-      ws,
-      JSON.stringify({
-        type: 'snapshot',
-        instanceId: config.instanceId,
-        matchId,
-        scorecard: snap.scorecard,
-        leaderboard: snap.leaderboard,
-        inningsSummaries: snap.inningsSummaries,
-        recentBalls: snap.recentBalls,
-        viewerCount,
-        socketCount,
-        replayingFrom: sinceSeq,
-      })
-    );
-
-    // Step 2: If client supplied ?since=<seq>, deterministically replay every missed ball
-    // in strict ascending seq order BEFORE flushing any live buffered messages.
-    if (sinceSeq !== null) {
-      const missedBalls = getBallsSince(db, matchId, sinceSeq);
-      for (const ball of missedBalls) {
+      const db = await getDb();
+      const match = await getMatchRow(db, matchId);
+      if (!match) {
+        room.delete(client);
+        this.cleanupRoomIfEmpty(matchId);
         this.safeSend(
           ws,
-          JSON.stringify({
-            type: 'ball',
-            seq: ball.seq,
-            replayed: true,
-            matchId,
-            ball,
-          })
+          JSON.stringify({ type: 'error', error: `Match "${matchId}" not found.` })
         );
-        if (ball.seq > client.lastSentSeq) {
-          client.lastSentSeq = ball.seq;
-        }
+        ws.close(1008, 'Match not found');
+        return;
       }
+
+      if (client.closed) return;
+
+      // Notify simulator that a live viewer is connected (demand-driven mode on Vercel)
+      this.onActiveChange?.(this.getTotalConnections());
+
+      // Step 1: Send initial cached snapshot (scorecard + meta + unique viewer count)
+      const snap = await this.getSnapshotData(matchId);
+      if (client.closed || !snap) return;
+
+      const viewerCount = this.getUniqueViewerCount(matchId);
+      const socketCount = this.rooms.get(matchId)?.size ?? 1;
+
       this.safeSend(
         ws,
         JSON.stringify({
-          type: 'replay_complete',
+          type: 'snapshot',
+          instanceId: config.instanceId,
           matchId,
-          since: sinceSeq,
-          replayedCount: missedBalls.length,
-          lastSeq: client.lastSentSeq,
+          scorecard: snap.scorecard,
+          leaderboard: snap.leaderboard,
+          inningsSummaries: snap.inningsSummaries,
+          recentBalls: snap.recentBalls,
+          viewerCount,
+          socketCount,
+          replayingFrom: sinceSeq,
         })
       );
-    } else {
-      client.lastSentSeq = snap.scorecard.lastSeq;
-    }
 
-    // Step 3: Drain buffered live messages that arrived during replay, deduping by seq
-    client.replaying = false;
-    while (client.buffer.length > 0) {
-      const queued = client.buffer.shift();
-      if (queued.type === 'ball' && Number.isInteger(queued.seq)) {
-        if (queued.seq <= client.lastSentSeq) continue;
-        client.lastSentSeq = queued.seq;
+      // Step 2: If client supplied ?since=<seq>, deterministically replay every missed ball
+      // in strict ascending seq order BEFORE flushing any live buffered messages.
+      if (sinceSeq !== null) {
+        const missedBalls = await getBallsSince(db, matchId, sinceSeq);
+        if (client.closed) return;
+        for (const ball of missedBalls) {
+          this.safeSend(
+            ws,
+            JSON.stringify({
+              type: 'ball',
+              seq: ball.seq,
+              replayed: true,
+              matchId,
+              ball,
+            })
+          );
+          if (ball.seq > client.lastSentSeq) {
+            client.lastSentSeq = ball.seq;
+          }
+        }
+        this.safeSend(
+          ws,
+          JSON.stringify({
+            type: 'replay_complete',
+            matchId,
+            since: sinceSeq,
+            replayedCount: missedBalls.length,
+            lastSeq: client.lastSentSeq,
+          })
+        );
+      } else {
+        client.lastSentSeq = snap.scorecard.lastSeq;
       }
-      this.safeSend(ws, JSON.stringify(queued));
-    }
 
-    // Step 4: Throttled presence broadcast (fixes O(N²) connect storms)
-    this.schedulePresenceBroadcast(matchId);
+      // Step 3: Drain buffered live messages that arrived during replay, deduping by seq
+      client.replaying = false;
+      while (client.buffer.length > 0 && !client.closed) {
+        const queued = client.buffer.shift();
+        if (queued.type === 'ball' && Number.isInteger(queued.seq)) {
+          if (queued.seq <= client.lastSentSeq) continue;
+          client.lastSentSeq = queued.seq;
+        }
+        this.safeSend(ws, JSON.stringify(queued));
+      }
+
+      // Step 4: Throttled presence broadcast (fixes O(N²) connect storms)
+      this.schedulePresenceBroadcast(matchId);
+    } catch (err) {
+      console.error('[ws] Connection setup error:', err);
+      room.delete(client);
+      this.cleanupRoomIfEmpty(matchId);
+      try {
+        ws.close(1011, 'Internal server error');
+      } catch {
+        // ignore
+      }
+    }
   }
 
   schedulePresenceBroadcast(matchId) {

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
-import { getDb } from './db.js';
+import { getDb, isUniqueConstraintError } from './db.js';
 
 export function signToken(user) {
   return jwt.sign(
@@ -33,50 +33,65 @@ export function extractBearerToken(req) {
   return header.slice(7).trim() || null;
 }
 
-export function resolveUserFromToken(token) {
+export async function resolveUserFromToken(token) {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret);
-    const db = getDb();
-    const row = db
-      .prepare('SELECT id, email, name, role, created_at FROM users WHERE id = ?')
-      .get(payload.sub);
+    const db = await getDb();
+    const row = await db.get(
+      'SELECT id, email, name, role, created_at FROM users WHERE id = ?',
+      [payload.sub]
+    );
     return row ? sanitizeUser(row) : null;
   } catch {
     return null;
   }
 }
 
-export function optionalAuth(req, _res, next) {
-  const token = extractBearerToken(req);
-  req.user = resolveUserFromToken(token);
-  next();
+export async function optionalAuth(req, _res, next) {
+  try {
+    const token = extractBearerToken(req);
+    req.user = await resolveUserFromToken(token);
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
-export function requireAuth(req, res, next) {
-  const token = extractBearerToken(req);
-  const user = resolveUserFromToken(token);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required. Provide a valid Bearer token.' });
+export async function requireAuth(req, res, next) {
+  try {
+    const token = extractBearerToken(req);
+    const user = await resolveUserFromToken(token);
+    if (!user) {
+      return res
+        .status(401)
+        .json({ error: 'Authentication required. Provide a valid Bearer token.' });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.user = user;
-  next();
 }
 
-export function requireAdmin(req, res, next) {
-  const token = extractBearerToken(req);
-  const user = resolveUserFromToken(token);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
+export async function requireAdmin(req, res, next) {
+  try {
+    const token = extractBearerToken(req);
+    const user = await resolveUserFromToken(token);
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+    if (user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin role required for this action.' });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin role required for this action.' });
-  }
-  req.user = user;
-  next();
 }
 
-export function signupUser({ email, password, name }) {
+export async function signupUser({ email, password, name }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanName = String(name || '').trim();
   const rawPassword = String(password || '');
@@ -91,27 +106,35 @@ export function signupUser({ email, password, name }) {
     return { status: 400, error: 'Name must be between 2 and 60 characters.' };
   }
 
-  const db = getDb();
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+  const db = await getDb();
+  const existing = await db.get('SELECT id FROM users WHERE email = ?', [cleanEmail]);
   if (existing) {
     return { status: 409, error: 'An account with this email already exists.' };
   }
 
   // Always enforce 'fan' role on public signup — ignore any client-supplied role
   const id = crypto.randomUUID();
-  const hash = bcrypt.hashSync(rawPassword, 10);
+  const hash = await bcrypt.hash(rawPassword, 10);
   const now = new Date().toISOString();
 
-  db.prepare(
-    `INSERT INTO users (id, email, name, password_hash, role, created_at)
-     VALUES (?, ?, ?, ?, 'fan', ?)`
-  ).run(id, cleanEmail, cleanName, hash, now);
+  try {
+    await db.run(
+      `INSERT INTO users (id, email, name, password_hash, role, created_at)
+       VALUES (?, ?, ?, ?, 'fan', ?)`,
+      [id, cleanEmail, cleanName, hash, now]
+    );
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return { status: 409, error: 'An account with this email already exists.' };
+    }
+    throw err;
+  }
 
   const user = { id, email: cleanEmail, name: cleanName, role: 'fan', createdAt: now };
   return { status: 201, token: signToken(user), user };
 }
 
-export function loginUser({ email, password }) {
+export async function loginUser({ email, password }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const rawPassword = String(password || '');
 
@@ -119,11 +142,12 @@ export function loginUser({ email, password }) {
     return { status: 400, error: 'Email and password are required.' };
   }
 
-  const db = getDb();
-  const row = db
-    .prepare('SELECT id, email, name, password_hash, role, created_at FROM users WHERE email = ?')
-    .get(cleanEmail);
-  if (!row || !bcrypt.compareSync(rawPassword, row.password_hash)) {
+  const db = await getDb();
+  const row = await db.get(
+    'SELECT id, email, name, password_hash, role, created_at FROM users WHERE email = ?',
+    [cleanEmail]
+  );
+  if (!row || !(await bcrypt.compare(rawPassword, row.password_hash))) {
     return { status: 401, error: 'Invalid email or password.' };
   }
 
