@@ -105,10 +105,30 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none"
           >
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#4338CA] dark:bg-[#6366F1] text-white shadow-sm">
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
-                <path d="M5 19L15 9" />
-                <path d="M13 7l4 4" />
-                <circle cx="18" cy="18" r="2.2" fill="currentColor" stroke="none" />
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+                {/* Angled Cricket Bat */}
+                <g transform="rotate(38 10.2 12.2)">
+                  <rect x="9.3" y="2.3" width="1.8" height="5.6" rx="0.9" fill="currentColor" />
+                  <path
+                    d="M8.6 7.5h3.2c.6 0 1 .4 1.1 1l.4 1.1v8.7a1.5 1.5 0 0 1-1.5 1.5H8.6a1.5 1.5 0 0 1-1.5-1.5V9.6l.4-1.1c.1-.6.5-1 1.1-1Z"
+                    fill="currentColor"
+                  />
+                  <path
+                    d="M10.2 8.2v3.6"
+                    className="stroke-[#4338CA] dark:stroke-[#6366F1]"
+                    strokeWidth="0.9"
+                    strokeLinecap="round"
+                  />
+                </g>
+                {/* Stitched Cricket Ball */}
+                <circle cx="18.2" cy="17.2" r="3.4" fill="currentColor" />
+                <path
+                  d="M16 14.9c1.1 1 2.2 2.1 4.4 4.5"
+                  className="stroke-[#4338CA] dark:stroke-[#6366F1]"
+                  strokeWidth="0.95"
+                  strokeLinecap="round"
+                  strokeDasharray="1.2 1"
+                />
               </svg>
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-[var(--kb-text)]">
