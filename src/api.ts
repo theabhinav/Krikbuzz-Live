@@ -14,6 +14,24 @@ import type {
 const TOKEN_KEY = 'krikbuzz_token';
 const USER_KEY = 'krikbuzz_user';
 
+// Supports split deployment (e.g. Vercel frontend + Railway/Koyeb/Fly/HF backend).
+// Falls back to same-origin relative paths when VITE_API_URL is unset.
+const API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+export function getApiUrl(path: string): string {
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
+
+export function getWsBaseUrl(): string {
+  const explicit = (import.meta.env.VITE_WS_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  if (API_BASE) {
+    return `${API_BASE.replace(/^http/i, 'ws')}/ws`;
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
+
 export function getStoredToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -70,7 +88,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(getApiUrl(path), { ...options, headers });
   let data: Record<string, unknown> = {};
   try {
     data = (await res.json()) as Record<string, unknown>;

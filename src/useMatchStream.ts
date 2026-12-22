@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { api, cacheOfflineScorecard, getOfflineScorecard } from './api';
+import { api, cacheOfflineScorecard, getOfflineScorecard, getWsBaseUrl } from './api';
 import type {
   BallEvent,
   ChatMessage,
@@ -351,9 +351,8 @@ export function useMatchStream({
         prev.close();
       }
 
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const since = lastSeqRef.current;
-      const base = `${protocol}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&clientId=${encodeURIComponent(clientId)}&tabId=${encodeURIComponent(tabId)}`;
+      const base = `${getWsBaseUrl()}?matchId=${encodeURIComponent(matchId)}&clientId=${encodeURIComponent(clientId)}&tabId=${encodeURIComponent(tabId)}`;
       const wsUrl = since > 0 ? `${base}&since=${since}` : base;
 
       setConnection(since > 0 ? 'reconnecting' : 'connecting');
