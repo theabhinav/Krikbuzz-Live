@@ -145,13 +145,10 @@ export class MatchSimulator {
       return;
     }
 
-    // Seed an exciting live opening state on a brand-new DB so the match feels alive immediately
+    // Start fresh from Over 1 (0.0); the live simulator bowls every delivery from ball 1 onwards.
     const db = getDb();
     if (getLastSeq(db, this.matchId) === 0) {
-      console.log('[simulator] Bootstrapping initial balls for live demo match...');
-      for (let i = 0; i < 14; i++) {
-        this.recordNextBall(this.matchId, { skipBroadcast: true, skipAi: true });
-      }
+      console.log('[simulator] Starting fresh live demo match from Over 1 (0.0)...');
     }
 
     if (this.timer) clearInterval(this.timer);
