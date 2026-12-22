@@ -11,8 +11,8 @@ import { formatOvers, getRunBucket, scorePredictionBucket } from '../server/cric
 import { deterministicModeration } from '../server/moderation.js';
 import { config } from '../server/config.js';
 
-async function startTestServer() {
-  const db = await createDatabase(':memory:');
+function startTestServer() {
+  const db = createDatabase(':memory:');
   setDbForTesting(db);
 
   const pubsub = new MatchPubSub();

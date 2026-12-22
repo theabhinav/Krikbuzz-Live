@@ -10,7 +10,6 @@ import {
   getBallsSince,
   getMatchRow,
   getInningsSummaries,
-  getStorageStatus,
 } from './db.js';
 import { computeScorecard, getMatchSummary } from './cricket.js';
 import {
@@ -71,22 +70,14 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   // Health & Status
   // -----------------------------------------------------------------------
-  app.get('/api/health', async (_req, res) => {
-    await getDb();
+  app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
       instanceId: config.instanceId,
       uptimeSec: Math.floor(process.uptime()),
-      storage: getStorageStatus(),
       pubsub: pubsub?.getStatus?.() ?? { mode: 'local' },
       ws: wsHub?.getStats?.() ?? { totalConnections: 0 },
       ai: getAiStatus(),
-      simulator: {
-        enabled: config.simulatorEnabled,
-        paused: simulator?.paused ?? false,
-        demandDriven: config.isVercel,
-        activeLoop: Boolean(simulator?.timer),
-      },
     });
   });
 
@@ -97,8 +88,8 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   // Auth (M1)
   // -----------------------------------------------------------------------
-  app.post('/api/auth/signup', async (req, res) => {
-    const result = await signupUser(req.body || {});
+  app.post('/api/auth/signup', (req, res) => {
+    const result = signupUser(req.body || {});
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -108,8 +99,8 @@ export function createApp({ pubsub, simulator, wsHub }) {
     });
   });
 
-  app.post('/api/auth/login', async (req, res) => {
-    const result = await loginUser(req.body || {});
+  app.post('/api/auth/login', (req, res) => {
+    const result = loginUser(req.body || {});
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -126,58 +117,42 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   // Matches & Live Ball Feed (M2 / M3)
   // -----------------------------------------------------------------------
-  app.get('/api/matches', async (_req, res) => {
-    const db = await getDb();
-    if (config.isVercel) {
-      await simulator?.catchUpIfStale?.(config.demoMatchId);
-    }
-    const rows = await db.all(
-      'SELECT * FROM matches ORDER BY (id = ?) DESC, created_at ASC',
-      [config.demoMatchId]
-    );
-    const matches = await Promise.all(
-      rows.map(async (row) => getMatchSummary(row, await getAllMatchBalls(db, row.id)))
-    );
+  app.get('/api/matches', (_req, res) => {
+    const db = getDb();
+    const rows = db.prepare('SELECT * FROM matches ORDER BY id = ? DESC, created_at ASC').all(config.demoMatchId);
+    const matches = rows.map((row) => getMatchSummary(row, getAllMatchBalls(db, row.id)));
     res.json({ matches });
   });
 
-  app.get('/api/matches/:id', async (req, res) => {
-    const db = await getDb();
-    if (config.isVercel && req.params.id === config.demoMatchId) {
-      await simulator?.catchUpIfStale?.(config.demoMatchId);
-    }
-    const match = await getMatchRow(db, req.params.id);
+  app.get('/api/matches/:id', (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
-    const [balls, inningsSummaries] = await Promise.all([
-      getAllMatchBalls(db, match.id),
-      getInningsSummaries(db, match.id),
-    ]);
+    const balls = getAllMatchBalls(db, match.id);
     const scorecard = computeScorecard(match, balls);
+    const inningsSummaries = getInningsSummaries(db, match.id);
     res.json({ match: scorecard, inningsSummaries });
   });
 
-  app.get('/api/matches/:id/balls', async (req, res) => {
-    const db = await getDb();
-    if (config.isVercel && req.params.id === config.demoMatchId && req.query.since === undefined) {
-      await simulator?.catchUpIfStale?.(config.demoMatchId);
-    }
-    const match = await getMatchRow(db, req.params.id);
+  app.get('/api/matches/:id/balls', (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
     const since = req.query.since !== undefined ? Number(req.query.since) : 0;
-    const balls = await getBallsSince(db, match.id, Number.isFinite(since) ? since : 0);
+    const balls = getBallsSince(db, match.id, Number.isFinite(since) ? since : 0);
     res.json({ balls });
   });
 
   // -----------------------------------------------------------------------
   // Predictions & Leaderboard (M4)
   // -----------------------------------------------------------------------
-  app.post('/api/matches/:id/predictions', requireAuth, async (req, res) => {
+  app.post('/api/matches/:id/predictions', requireAuth, (req, res) => {
     const { innings, over, bucket } = req.body || {};
-    const result = await createPrediction({
+    const result = createPrediction({
       matchId: req.params.id,
       userId: req.user.id,
       innings,
@@ -190,44 +165,45 @@ export function createApp({ pubsub, simulator, wsHub }) {
     return res.status(result.status).json({ prediction: result.prediction });
   });
 
-  app.get('/api/matches/:id/predictions/me', requireAuth, async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+  app.get('/api/matches/:id/predictions/me', requireAuth, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
-    const predictions = await getUserPredictions(db, match.id, req.user.id);
+    const predictions = getUserPredictions(db, match.id, req.user.id);
     res.json({ predictions });
   });
 
-  app.get('/api/matches/:id/leaderboard', async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+  app.get('/api/matches/:id/leaderboard', (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
-    const leaderboard = await getLeaderboard(db, match.id);
+    const leaderboard = getLeaderboard(db, match.id);
     res.json({ leaderboard });
   });
 
   // -----------------------------------------------------------------------
   // Fan Chat with Rate Limit (5/10s) & AI Moderation HTTP 422 (M5)
   // -----------------------------------------------------------------------
-  app.get('/api/matches/:id/chat', async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+  app.get('/api/matches/:id/chat', (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
-    const rows = await db.all(
-      `SELECT id, match_id, user_id, user_name, user_role, text, created_at
-       FROM chat_messages
-       WHERE match_id = ?
-       ORDER BY created_at DESC
-       LIMIT ?`,
-      [match.id, limit]
-    );
+    const rows = db
+      .prepare(
+        `SELECT id, match_id, user_id, user_name, user_role, text, created_at
+         FROM chat_messages
+         WHERE match_id = ?
+         ORDER BY created_at DESC
+         LIMIT ?`
+      )
+      .all(match.id, limit);
 
     const messages = rows.reverse().map((r) => ({
       id: r.id,
@@ -242,19 +218,14 @@ export function createApp({ pubsub, simulator, wsHub }) {
   });
 
   app.post('/api/matches/:id/chat', requireAuth, async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
 
     const rateKey = `${req.params.id}:${req.user.id}`;
-    const distributedRate = await pubsub?.checkDistributedRateLimit?.(
-      rateKey,
-      config.chatRateLimit.maxMessages,
-      config.chatRateLimit.windowMs
-    );
-    const rate = distributedRate ?? chatLimiter.check(rateKey);
+    const rate = chatLimiter.check(rateKey);
     if (!rate.allowed) {
       res.set('Retry-After', String(Math.ceil(rate.retryAfterMs / 1000)));
       return res.status(429).json({
@@ -275,11 +246,10 @@ export function createApp({ pubsub, simulator, wsHub }) {
 
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
-    await db.run(
+    db.prepare(
       `INSERT INTO chat_messages (id, match_id, user_id, user_name, user_role, text, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [id, match.id, req.user.id, req.user.name, req.user.role, text, createdAt]
-    );
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, match.id, req.user.id, req.user.name, req.user.role, text, createdAt);
 
     const message = {
       id,
@@ -292,7 +262,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
       moderationSource: moderation.source,
     };
 
-    await pubsub?.publish(match.id, { type: 'chat', matchId: match.id, message });
+    pubsub?.publish(match.id, { type: 'chat', matchId: match.id, message });
 
     return res.status(201).json({
       message,
@@ -304,13 +274,13 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // Ask the Match — Grounded AI Q&A (M6b)
   // -----------------------------------------------------------------------
   app.post('/api/matches/:id/ask', optionalAuth, async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
     const question = String(req.body?.question || '').trim();
-    const balls = await getAllMatchBalls(db, match.id);
+    const balls = getAllMatchBalls(db, match.id);
     const scorecard = computeScorecard(match, balls);
     const result = await answerMatchQuestion(question, scorecard, balls);
     return res.json(result);
@@ -319,9 +289,9 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   // Admin Simulator Control (M1 RBAC enforced server-side)
   // -----------------------------------------------------------------------
-  app.post('/api/matches/:id/simulate', requireAdmin, async (req, res) => {
-    const db = await getDb();
-    const match = await getMatchRow(db, req.params.id);
+  app.post('/api/matches/:id/simulate', requireAdmin, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
@@ -334,7 +304,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
     }
 
     if (reset || action === 'reset') {
-      const scorecard = await simulator.resetMatch(match.id);
+      const scorecard = simulator.resetMatch(match.id);
       return res.json({ reset: true, scorecard });
     }
 
@@ -342,7 +312,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
     const created = [];
     let lastScorecard = null;
     for (let i = 0; i < safeCount; i++) {
-      const step = await simulator.recordNextBall(match.id, {
+      const step = simulator.recordNextBall(match.id, {
         forcedOutcome: i === 0 ? outcome || null : null,
       });
       created.push(step.ball);
@@ -360,10 +330,10 @@ export function createApp({ pubsub, simulator, wsHub }) {
   app.locals.resetChatLimiter = () => chatLimiter.reset();
 
   // -----------------------------------------------------------------------
-  // Serve Built Frontend (Standalone / Docker — Vercel CDN serves dist/ natively)
+  // Serve Built Frontend (Production)
   // -----------------------------------------------------------------------
   const distDir = path.join(config.rootDir, 'dist');
-  if (!config.isVercel && fs.existsSync(distDir)) {
+  if (fs.existsSync(distDir)) {
     app.use((req, res, next) => {
       if (req.path === '/' || req.path === '/index.html' || req.path === '/sw.js') {
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -372,15 +342,13 @@ export function createApp({ pubsub, simulator, wsHub }) {
       }
       next();
     });
-    app.use(
-      express.static(distDir, {
-        setHeaders: (res, filePath) => {
-          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
-            res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-          }
-        },
-      })
-    );
+    app.use(express.static(distDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+          res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+      },
+    }));
     app.use((req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
         return next();
