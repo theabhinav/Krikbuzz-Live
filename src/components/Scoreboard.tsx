@@ -1,32 +1,42 @@
-import React from 'react';
-import { Flame, TrendingUp, MapPin } from 'lucide-react';
-import type { Scorecard } from '../types';
+import React, { Suspense, lazy, useState } from 'react';
+import { MapPin, Trophy } from 'lucide-react';
+import type { BallEvent, Scorecard } from '../types';
 import { BallChip } from './BallChip';
+import { TeamFlag } from './TeamFlag';
+import { FieldRadar } from './FieldRadar';
+
+const Stadium3DModal = lazy(() => import('./Stadium3DModal'));
 
 interface ScoreboardProps {
   scorecard: Scorecard;
+  balls: BallEvent[];
   flash: 'none' | 'score' | 'wicket' | 'boundary';
 }
 
-const RunRateSparkline: React.FC<{ scorecard: Scorecard }> = ({ scorecard }) => {
+const RunRateCurve: React.FC<{ scorecard: Scorecard }> = ({ scorecard }) => {
   const activeInn = scorecard.innings[scorecard.activeInnings - 1];
   const points = activeInn?.oversSummary || [];
   if (points.length < 2) {
     return (
-      <div className="flex h-12 items-center justify-center rounded-lg bg-white/[0.02] border border-[#1F2937] px-3 text-[11px] text-slate-500">
-        Run-rate trend builds after over 2
+      <div className="flex flex-col justify-center h-full py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C] mb-1">
+          Scoring Rate
+        </div>
+        <div className="text-xs text-[#78716C] font-serif-editorial italic text-[14px]">
+          Curve unfolds after over 2
+        </div>
       </div>
     );
   }
 
   const width = 260;
-  const height = 44;
+  const height = 54;
   const maxRR = Math.max(12, ...points.map((p) => p.runRate)) + 1;
   const stepX = width / Math.max(1, points.length - 1);
 
   const coords = points.map((p, i) => {
     const x = i * stepX;
-    const y = height - Math.max(2, (p.runRate / maxRR) * (height - 8));
+    const y = height - Math.max(4, (p.runRate / maxRR) * (height - 10));
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
@@ -34,40 +44,54 @@ const RunRateSparkline: React.FC<{ scorecard: Scorecard }> = ({ scorecard }) => 
   const linePath = `M ${coords.join(' L ')}`;
 
   return (
-    <div className="rounded-lg bg-white/[0.025] border border-[#1F2937] px-2.5 py-2">
-      <div className="flex items-center justify-between mb-1">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          <TrendingUp className="h-3 w-3 text-[#10B981]" />
-          Run Rate Curve
+    <div className="flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
+          Scoring Rate
         </span>
-        <span className="text-[10px] font-semibold text-[#4edea3] tabular-nums">
-          CRR {scorecard.runRate.toFixed(2)}
+        <span className="font-mono-num text-[11px] font-semibold text-[#0B3D2E]">
+          {scorecard.runRate.toFixed(2)} rpo
         </span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-10 overflow-visible"
+        className="w-full h-12 overflow-visible"
         role="img"
         aria-label={`Run rate progression reaching ${scorecard.runRate.toFixed(2)}`}
       >
         <defs>
-          <linearGradient id="rrArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10B981" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+          <linearGradient id="forestCurveFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0B3D2E" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#0B3D2E" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={areaPath} fill="url(#rrArea)" />
-        <path d={linePath} fill="none" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <line
+          x1="0"
+          y1={height / 2}
+          x2={width}
+          y2={height / 2}
+          stroke="#E4DED0"
+          strokeDasharray="3 3"
+        />
+        <path d={areaPath} fill="url(#forestCurveFill)" />
+        <path
+          d={linePath}
+          fill="none"
+          stroke="#0B3D2E"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         {points.map((p, i) =>
           p.wickets > 0 ? (
             <circle
               key={p.over}
               cx={i * stepX}
-              cy={height - Math.max(2, (p.runRate / maxRR) * (height - 8))}
-              r="3"
-              fill="#EF4444"
-              stroke="#090D16"
-              strokeWidth="1"
+              cy={height - Math.max(4, (p.runRate / maxRR) * (height - 10))}
+              r="3.2"
+              fill="#9E222B"
+              stroke="#FFFFFF"
+              strokeWidth="1.4"
             />
           ) : null
         )}
@@ -76,182 +100,239 @@ const RunRateSparkline: React.FC<{ scorecard: Scorecard }> = ({ scorecard }) => 
   );
 };
 
-export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, flash }) => {
+export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash }) => {
+  const [open3D, setOpen3D] = useState(false);
   const activeInn = scorecard.innings[scorecard.activeInnings - 1];
   const prevInn = scorecard.activeInnings === 2 ? scorecard.innings[0] : null;
-  const flashClass =
-    flash === 'wicket'
-      ? 'animate-wicket-flash border-[#EF4444]/60'
-      : flash === 'boundary'
-        ? 'animate-boundary-flash border-[#F59E0B]/60'
-        : flash === 'score'
-          ? 'animate-score-flash border-[#10B981]/50'
-          : 'border-[#1F2937]';
-
   const probA = scorecard.winProbability[scorecard.teamA.code] ?? 50;
   const probB = scorecard.winProbability[scorecard.teamB.code] ?? 50;
+
+  const flashClass =
+    flash === 'wicket'
+      ? 'animate-wicket-flash border-[#9E222B]/50'
+      : flash === 'boundary'
+        ? 'animate-boundary-flash border-[#B08D3B]/60'
+        : 'animate-score-flash';
 
   return (
     <section
       aria-label="Live Match Scoreboard"
-      className={`rounded-2xl bg-[#111827] border p-4 sm:p-5 transition-colors duration-300 stadium-glow ${flashClass}`}
+      className={`rounded-3xl paper-hero overflow-hidden ${flashClass}`}
     >
-      {/* Meta Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/12 border border-[#10B981]/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4edea3]">
-            {scorecard.status === 'completed' ? 'FINAL' : `INN ${scorecard.activeInnings}`} • {scorecard.format}
+      {/* Wimbledon Racing Green Top Ribbon */}
+      <div className="forest-banner px-5 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 text-[#F6F3EC]">
+        <div className="flex items-center gap-2.5 text-[11px]">
+          <Trophy className="h-3.5 w-3.5 text-[#D1B262]" aria-hidden="true" />
+          <span className="font-semibold uppercase tracking-[0.14em] text-[#E6CF8E]">
+            {scorecard.series}
           </span>
-          <span className="truncate text-xs text-slate-400">{scorecard.series}</span>
+          <span className="text-white/30">•</span>
+          <span className="uppercase tracking-[0.1em] text-white/80">
+            {scorecard.format} • {scorecard.status === 'completed' ? 'Final' : `Innings ${scorecard.activeInnings}`}
+          </span>
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-          <MapPin className="h-3 w-3 text-slate-500" aria-hidden="true" />
-          <span className="truncate max-w-[200px]">{scorecard.venue}</span>
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-white/85">
+          <MapPin className="h-3 w-3 text-[#D1B262]" aria-hidden="true" />
+          <span>{scorecard.venue}</span>
         </span>
       </div>
+      <div className="h-[2px] w-full brass-rule" />
 
-      {/* Main Scoreline */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg font-display text-xs font-bold text-[#090D16]"
-              style={{ backgroundColor: activeInn.battingTeam.color }}
-              aria-hidden="true"
-            >
-              {activeInn.battingTeam.code}
+      {/* Main Split: Left Scoreline & Telemetry | Right Live Field & Wagon Radar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Score Area */}
+        <div className="lg:col-span-8 p-5 sm:p-8 flex flex-col justify-between gap-6">
+          {/* Team Clash with Authentic SVG Flags */}
+          <div className="flex flex-wrap items-center gap-3.5">
+            <div className="flex items-center gap-2.5">
+              <TeamFlag code={scorecard.teamA.code} size="md" />
+              <div>
+                <div className="font-serif-display text-lg font-bold text-[#112240] leading-none">
+                  {scorecard.teamA.name}
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C] mt-0.5">
+                  {scorecard.teamA.code}
+                </div>
+              </div>
+            </div>
+
+            <span className="font-serif-editorial italic text-2xl text-[#B08D3B] px-1">
+              vs
             </span>
-            <h1 className="font-display text-[32px] sm:text-[42px] font-bold leading-none tracking-tight text-white tabular-nums">
-              {scorecard.runs}
-              <span className="text-slate-400 font-semibold">/</span>
-              {scorecard.wickets}
-            </h1>
-            <span className="font-display text-base sm:text-xl font-semibold text-slate-400 tabular-nums pt-1">
-              ({scorecard.overs} ov)
-            </span>
+
+            <div className="flex items-center gap-2.5">
+              <TeamFlag code={scorecard.teamB.code} size="md" />
+              <div>
+                <div className="font-serif-display text-lg font-bold text-[#112240]/80 leading-none">
+                  {scorecard.teamB.name}
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C] mt-0.5">
+                  {scorecard.teamB.code}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <p className="mt-2 text-xs sm:text-sm font-medium text-[#4edea3] flex items-center gap-1.5">
-            <Flame className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
-            <span>{scorecard.statusText}</span>
-          </p>
-        </div>
+          {/* Primary Scoreline & Executive KPIs */}
+          <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-5">
+            <div className="min-w-0">
+              <div className="mb-2">
+                <span className="inline-flex text-[10px] font-bold uppercase tracking-[0.18em] text-[#124234] bg-[#124234]/10 px-2.5 py-1 rounded-full">
+                  {activeInn.battingTeam.code} Batting
+                </span>
+              </div>
+              <div className="flex items-baseline gap-3 flex-nowrap">
+                <h1 className="font-serif-display text-[50px] sm:text-[64px] font-bold leading-none tracking-[-0.02em] text-[#1A2942] tabular-nums whitespace-nowrap">
+                  {scorecard.runs}
+                  <span className="text-[#A88638] font-normal mx-0.5">/</span>
+                  <span className="text-[#9E2D35]">{scorecard.wickets}</span>
+                </h1>
+                <span className="font-mono-num text-base sm:text-xl font-medium text-[#57534E] whitespace-nowrap">
+                  ({scorecard.overs} ov)
+                </span>
+              </div>
 
-        {/* Stat pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg bg-white/[0.04] border border-[#1F2937] px-2.5 py-1.5 text-center min-w-[66px]">
-            <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">CRR</div>
-            <div className="font-display text-sm font-bold text-white tabular-nums">
-              {scorecard.runRate.toFixed(2)}
+              <p className="mt-2.5 font-serif-editorial italic text-[17px] text-[#124234]">
+                {scorecard.statusText}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-end gap-x-5 gap-y-3 border-t xl:border-t-0 xl:border-l border-[#D9D1C0] pt-4 xl:pt-0 xl:pl-6 shrink-0">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
+                  CRR
+                </div>
+                <div className="font-mono-num text-xl font-semibold text-[#1A2942] whitespace-nowrap">
+                  {scorecard.runRate.toFixed(2)}
+                </div>
+              </div>
+              {scorecard.target !== null && (
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
+                    Target
+                  </div>
+                  <div className="font-mono-num text-xl font-semibold text-[#A88638] whitespace-nowrap">
+                    {scorecard.target}
+                  </div>
+                </div>
+              )}
+              {scorecard.requiredRunRate !== null && (
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
+                    RRR
+                  </div>
+                  <div className="font-mono-num text-xl font-semibold text-[#9E2D35] whitespace-nowrap">
+                    {scorecard.requiredRunRate.toFixed(2)}
+                  </div>
+                </div>
+              )}
+              {prevInn && (
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C] whitespace-nowrap">
+                    {prevInn.battingTeam.code} 1st
+                  </div>
+                  <div className="font-mono-num text-xl font-semibold text-[#57534E] whitespace-nowrap">
+                    {prevInn.runs}/{prevInn.wickets}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-          {scorecard.target !== null && (
-            <div className="rounded-lg bg-white/[0.04] border border-[#1F2937] px-2.5 py-1.5 text-center min-w-[66px]">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Target</div>
-              <div className="font-display text-sm font-bold text-[#FBBF24] tabular-nums">
-                {scorecard.target}
-              </div>
-            </div>
-          )}
-          {scorecard.requiredRunRate !== null && (
-            <div className="rounded-lg bg-white/[0.04] border border-[#1F2937] px-2.5 py-1.5 text-center min-w-[66px]">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">RRR</div>
-              <div className="font-display text-sm font-bold text-[#F59E0B] tabular-nums">
-                {scorecard.requiredRunRate.toFixed(2)}
-              </div>
-            </div>
-          )}
-          {prevInn && (
-            <div className="rounded-lg bg-white/[0.04] border border-[#1F2937] px-2.5 py-1.5 text-center">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                {prevInn.battingTeam.code}
-              </div>
-              <div className="font-display text-sm font-bold text-slate-300 tabular-nums">
-                {prevInn.runs}/{prevInn.wickets}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
 
-      {/* Win Probability Strip */}
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-[11px] font-semibold mb-1 tabular-nums">
-          <span style={{ color: scorecard.teamA.color }}>
-            {scorecard.teamA.code} {probA}%
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">
-            Live Win Prob
-          </span>
-          <span style={{ color: scorecard.teamB.color }}>
-            {probB}% {scorecard.teamB.code}
-          </span>
-        </div>
-        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-          <div
-            className="h-full transition-all duration-500"
-            style={{ width: `${probA}%`, backgroundColor: scorecard.teamA.color }}
-          />
-          <div
-            className="h-full transition-all duration-500"
-            style={{ width: `${probB}%`, backgroundColor: scorecard.teamB.color }}
-          />
-        </div>
-      </div>
+          {/* Win Probability Ribbon */}
+          <div>
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] mb-1.5">
+              <span className="text-[#0B3D2E] font-mono-num">
+                {scorecard.teamA.code} {probA}%
+              </span>
+              <span className="text-[#78716C]">Win Probability</span>
+              <span className="text-[#9E7C2B] font-mono-num">
+                {probB}% {scorecard.teamB.code}
+              </span>
+            </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#ECE6D9]">
+              <div
+                className="h-full bg-[#0B3D2E] transition-all duration-700"
+                style={{ width: `${probA}%` }}
+              />
+              <div
+                className="h-full bg-[#C9A44C] transition-all duration-700"
+                style={{ width: `${probB}%` }}
+              />
+            </div>
+          </div>
 
-      {/* Current Over Strip */}
-      <div className="mt-4 rounded-xl bg-white/[0.03] border border-[#1F2937] px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Over {scorecard.currentOver.over}
-          </span>
-          <span className="text-xs font-semibold text-slate-300 tabular-nums">
-            {scorecard.currentOver.runs} runs
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {scorecard.currentOver.balls.length === 0 ? (
-            <span className="text-xs text-slate-500">Waiting for first delivery of the over...</span>
-          ) : (
-            scorecard.currentOver.balls.map((b) => (
-              <BallChip key={b.seq} eventCode={b.eventCode} isWicket={b.isWicket} size="md" />
-            ))
-          )}
-          {Array.from({ length: Math.max(0, 6 - scorecard.currentOver.legalBalls) }).map((_, idx) => (
-            <span
-              key={`empty-${idx}`}
-              className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-dashed border-slate-700 text-[10px] text-slate-600"
-              aria-hidden="true"
-            >
-              •
+          {/* Current Over Strip */}
+          <div className="rounded-2xl bg-[#F8F5EE] border border-[#E4DED0] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B3D2E] shrink-0">
+                Over {scorecard.currentOver.over}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {scorecard.currentOver.balls.length === 0 ? (
+                  <span className="text-xs text-[#78716C] italic">Awaiting opening ball</span>
+                ) : (
+                  scorecard.currentOver.balls.map((b) => (
+                    <BallChip key={b.seq} eventCode={b.eventCode} isWicket={b.isWicket} size="md" />
+                  ))
+                )}
+                {Array.from({ length: Math.max(0, 6 - scorecard.currentOver.legalBalls) }).map((_, idx) => (
+                  <span
+                    key={`slot-${idx}`}
+                    className="inline-flex h-[33px] w-[33px] shrink-0 items-center justify-center rounded-full border border-dashed border-[#CFC6B2] bg-white/50"
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
+            </div>
+            <span className="font-mono-num text-xs font-semibold text-[#112240] shrink-0">
+              {scorecard.currentOver.runs}{' '}
+              <span className="font-sans font-normal text-[#78716C]">runs this over</span>
             </span>
-          ))}
+          </div>
+        </div>
+
+        {/* Right Live Field & Wagon Radar */}
+        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#D9D1C0] bg-[#EFEADF] p-5 sm:p-6 flex items-center justify-center">
+          <FieldRadar balls={balls} onOpen3D={() => setOpen3D(true)} />
         </div>
       </div>
 
-      {/* Active Batters, Current Bowler, Sparkline */}
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        {/* Batters */}
-        <div className="rounded-xl bg-white/[0.025] border border-[#1F2937] p-3">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-            <span>Batters</span>
+      {open3D && (
+        <Suspense fallback={null}>
+          <Stadium3DModal
+            open={open3D}
+            onClose={() => setOpen3D(false)}
+            scorecard={scorecard}
+            balls={balls}
+          />
+        </Suspense>
+      )}
+
+      {/* Bottom 3-Column Stat Rail */}
+      <div className="grid grid-cols-1 md:grid-cols-3 border-t border-[#D9D1C0] divide-y md:divide-y-0 md:divide-x divide-[#D9D1C0] bg-[#F8F5EE]">
+        {/* At the Crease */}
+        <div className="px-5 sm:px-8 py-4">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C] mb-2.5">
+            <span>At the Crease</span>
             <span>R (B) • SR</span>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {scorecard.activeBatters.map((bat) => (
-              <div key={bat.name} className="flex items-center justify-between text-xs gap-2">
-                <span className="font-medium text-slate-100 truncate">
-                  {bat.name}
-                  {bat.onStrike && (
-                    <span className="ml-1 text-[#10B981] font-bold" aria-label="on strike">
-                      *
-                    </span>
-                  )}
+              <div key={bat.name} className="flex items-center justify-between text-[13px] gap-2">
+                <span className="font-semibold text-[#112240] truncate flex items-center gap-1.5">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      bat.onStrike ? 'bg-[#9E222B]' : 'bg-transparent'
+                    }`}
+                    aria-label={bat.onStrike ? 'on strike' : undefined}
+                  />
+                  <span className="truncate">{bat.name}</span>
                 </span>
-                <span className="font-display font-bold text-white tabular-nums shrink-0">
-                  {bat.runs}
-                  <span className="font-sans font-normal text-slate-400"> ({bat.balls})</span>
-                  <span className="ml-1.5 font-sans text-[10px] text-slate-500">
+                <span className="font-mono-num text-xs text-[#112240] shrink-0">
+                  <span className="font-bold text-[13px]">{bat.runs}</span>
+                  <span className="text-[#78716C] ml-1">({bat.balls})</span>
+                  <span className="text-[#78716C] ml-2 text-[11px]">
                     {bat.strikeRate.toFixed(0)}
                   </span>
                 </span>
@@ -260,29 +341,33 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, flash }) => {
           </div>
         </div>
 
-        {/* Bowler */}
-        <div className="rounded-xl bg-white/[0.025] border border-[#1F2937] p-3 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+        {/* Bowling */}
+        <div className="px-5 sm:px-8 py-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78716C] mb-2.5">
             <span>Bowling</span>
-            <span>O-R-W • Econ</span>
+            <span>O–R–W</span>
           </div>
-          <div className="flex items-center justify-between text-xs gap-2">
-            <span className="font-medium text-slate-100 truncate">
-              {scorecard.currentBowler.name}
-            </span>
-            <span className="font-display font-bold text-white tabular-nums shrink-0">
-              {scorecard.currentBowler.overs}-{scorecard.currentBowler.runs}-
-              <span className="text-[#EF4444]">{scorecard.currentBowler.wickets}</span>
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
-            <span>Dots: {scorecard.currentBowler.dots}</span>
-            <span>Econ {scorecard.currentBowler.economy.toFixed(2)}</span>
+          <div>
+            <div className="flex items-center justify-between text-[13px] gap-2">
+              <span className="font-semibold text-[#112240] truncate">
+                {scorecard.currentBowler.name}
+              </span>
+              <span className="font-mono-num text-[13px] font-bold text-[#112240] shrink-0">
+                {scorecard.currentBowler.overs}–{scorecard.currentBowler.runs}–
+                <span className="text-[#9E222B]">{scorecard.currentBowler.wickets}</span>
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between font-mono-num text-[11px] text-[#78716C]">
+              <span>{scorecard.currentBowler.dots} dots</span>
+              <span>Econ {scorecard.currentBowler.economy.toFixed(2)}</span>
+            </div>
           </div>
         </div>
 
-        {/* Run Rate Sparkline */}
-        <RunRateSparkline scorecard={scorecard} />
+        {/* Scoring Rate Curve */}
+        <div className="px-5 sm:px-8 py-4">
+          <RunRateCurve scorecard={scorecard} />
+        </div>
       </div>
     </section>
   );

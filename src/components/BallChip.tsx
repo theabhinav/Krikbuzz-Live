@@ -10,35 +10,40 @@ export const BallChip: React.FC<BallChipProps> = ({ eventCode, isWicket, size = 
   const code = (eventCode || '0').toUpperCase();
 
   let styleClass =
-    'bg-slate-800/90 text-slate-300 border border-slate-700/80';
+    'bg-[#F6F3EC] text-[#334155] border border-[#D8D0BE]';
 
   if (isWicket || code === 'W') {
     styleClass =
-      'bg-[#EF4444] text-white border border-red-400 shadow-[0_0_12px_rgba(239,68,68,0.45)]';
+      'bg-[#9E222B] text-white border border-[#7E1820] shadow-[0_2px_8px_rgba(158,34,43,0.32)]';
   } else if (code === '6') {
     styleClass =
-      'bg-[#F59E0B]/20 text-[#FBBF24] border border-[#F59E0B]/80 shadow-[0_0_12px_rgba(245,158,11,0.3)]';
+      'bg-gradient-to-br from-[#C9A44C] to-[#A6802E] text-white border border-[#8E6C22] shadow-[0_2px_8px_rgba(176,141,59,0.34)]';
   } else if (code === '4') {
     styleClass =
-      'bg-[#10B981]/18 text-[#4edea3] border border-[#10B981]/75';
-  } else if (code.startsWith('WD') || code.startsWith('NB') || code.startsWith('LB') || code.startsWith('B')) {
+      'bg-[#0B3D2E] text-[#F6F3EC] border border-[#082B20] shadow-[0_2px_8px_rgba(11,61,46,0.25)]';
+  } else if (
+    code.startsWith('WD') ||
+    code.startsWith('NB') ||
+    code.startsWith('LB') ||
+    code.startsWith('B')
+  ) {
     styleClass =
-      'bg-sky-500/15 text-sky-300 border border-sky-400/50';
+      'bg-[#112240]/8 text-[#112240] border border-[#112240]/25';
   } else if (code === '0') {
     styleClass =
-      'bg-[#1F2937]/90 text-slate-400 border border-slate-700/60';
+      'bg-white text-[#94A3B8] border border-[#E4DEC9]';
   }
 
   const sizeClass =
     size === 'sm'
-      ? 'min-w-[26px] h-[26px] px-1.5 text-[11px]'
+      ? 'min-w-[27px] h-[27px] px-1.5 text-[10px]'
       : size === 'lg'
-        ? 'min-w-[38px] h-[38px] px-2 text-sm'
-        : 'min-w-[30px] h-[30px] px-1.5 text-xs';
+        ? 'min-w-[40px] h-[40px] px-2 text-xs'
+        : 'min-w-[33px] h-[33px] px-2 text-[11px]';
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full font-display font-bold tabular-nums leading-none select-none shrink-0 ${sizeClass} ${styleClass}`}
+      className={`inline-flex items-center justify-center rounded-full font-mono-num font-semibold leading-none select-none shrink-0 ${sizeClass} ${styleClass}`}
       aria-label={isWicket || code === 'W' ? 'Wicket' : `Ball outcome ${code}`}
     >
       {code}

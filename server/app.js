@@ -334,11 +334,26 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   const distDir = path.join(config.rootDir, 'dist');
   if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.path === '/' || req.path === '/index.html' || req.path === '/sw.js') {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+      }
+      next();
+    });
+    app.use(express.static(distDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+          res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+      },
+    }));
     app.use((req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
         return next();
       }
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

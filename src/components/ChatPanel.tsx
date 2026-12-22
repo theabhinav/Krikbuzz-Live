@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowUp, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { ChatMessage, User } from '../types';
 import { formatTimeAgo } from '../utils';
@@ -48,14 +48,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 422) {
-          setErrorBanner({ kind: 'mod', text: `Blocked by AI moderation (422): ${err.message}` });
+          setErrorBanner({ kind: 'mod', text: `Moderation (422): ${err.message}` });
         } else if (err.status === 429) {
           setErrorBanner({ kind: 'rate', text: err.message });
         } else {
           setErrorBanner({ kind: 'err', text: err.message });
         }
       } else {
-        setErrorBanner({ kind: 'err', text: 'Failed to send message.' });
+        setErrorBanner({ kind: 'err', text: 'Unable to post message.' });
       }
     } finally {
       setSending(false);
@@ -63,77 +63,72 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   return (
-    <div className="rounded-2xl bg-[#111827] border border-[#1F2937] flex flex-col h-[500px] sm:h-[540px] overflow-hidden">
-      <div className="flex items-center justify-between border-b border-[#1F2937] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-          <h2 className="font-display text-sm font-semibold text-white">Live Fan Chat</h2>
-        </div>
+    <div className="rounded-2xl paper-card flex flex-col h-[500px] sm:h-[520px] overflow-hidden">
+      <div className="flex items-center justify-between border-b border-[#E4DED0] bg-[#FAF7F0] px-5 py-3">
+        <h2 className="font-serif-display text-sm font-bold text-[#112240]">
+          Members Lounge
+        </h2>
         <span
-          className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/12 border border-[#10B981]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4edea3]"
-          title="AI moderation active; rate limit 5 msgs / 10s"
+          className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0B3D2E]"
+          title="AI moderation active • 5 messages per 10 seconds"
         >
-          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-          AI Moderated • 5/10s
+          <ShieldCheck className="h-3 w-3 text-[#B08D3B]" aria-hidden="true" />
+          Moderated • 5/10s
         </span>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5" aria-live="polite">
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5" aria-live="polite">
         {messages.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center text-xs text-slate-400">
-            Stadium chat is quiet. Kick off the banter!
+          <div className="flex h-full items-center justify-center text-center font-serif-editorial italic text-[16px] text-[#78716C] px-6">
+            The pavilion lounge awaits your commentary.
           </div>
         ) : (
-          messages.map((m) => {
-            const isMine = user?.id === m.userId;
-            return (
-              <div
-                key={m.id}
-                className={`rounded-xl px-3 py-2 text-xs border ${
-                  isMine
-                    ? 'bg-[#10B981]/12 border-[#10B981]/30 ml-6'
-                    : 'bg-white/[0.03] border-[#1F2937] mr-4'
-                }`}
+          messages.map((m) => (
+            <div key={m.id} className="flex items-start gap-3">
+              <span
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E]/10 border border-[#0B3D2E]/20 text-[10px] font-bold text-[#0B3D2E] uppercase mt-0.5"
+                aria-hidden="true"
               >
-                <div className="flex items-center justify-between gap-2 mb-0.5">
-                  <span className="font-semibold text-white flex items-center gap-1.5">
+                {m.userName.slice(0, 1)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="text-xs font-semibold text-[#112240] flex items-center gap-1.5">
                     {m.userName}
                     {m.userRole === 'admin' && (
-                      <span className="rounded bg-[#F59E0B]/20 px-1 py-0.2 text-[9px] font-bold uppercase text-[#FBBF24]">
-                        MOD
+                      <span className="rounded bg-[#B08D3B]/20 px-1.5 py-0.2 text-[8px] font-bold uppercase tracking-wider text-[#8C6D23]">
+                        Mod
                       </span>
                     )}
                   </span>
-                  <span className="text-[10px] text-slate-500">{formatTimeAgo(m.createdAt)}</span>
+                  <span className="text-[10px] text-[#A8A29E]">{formatTimeAgo(m.createdAt)}</span>
                 </div>
-                <p className="text-slate-200 leading-relaxed break-words">{m.text}</p>
+                <p className="text-[13px] text-[#334155] leading-relaxed break-words">{m.text}</p>
               </div>
-            );
-          })
+            </div>
+          ))
         )}
         <div ref={endRef} />
       </div>
 
-      {/* Error / Moderation Banner */}
       {errorBanner && (
         <div
           role="alert"
-          className={`mx-3 mb-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+          className={`mx-4 mb-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
             errorBanner.kind === 'mod'
-              ? 'border-red-500/50 bg-red-500/15 text-red-200'
-              : 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
+              ? 'border-[#9E222B]/35 bg-[#9E222B]/[0.07] text-[#9E222B]'
+              : 'border-[#B08D3B]/40 bg-[#B08D3B]/10 text-[#7A5D1A]'
           }`}
         >
-          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorBanner.text}</span>
         </div>
       )}
 
-      {/* Composer */}
-      <form onSubmit={handleSubmit} className="border-t border-[#1F2937] p-3">
+      <form onSubmit={handleSubmit} className="border-t border-[#E4DED0] bg-[#FAF7F0] p-3.5">
         {user ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-[#D8D0BE] bg-white pl-4 pr-1.5 py-1 focus-within:border-[#0B3D2E] transition">
             <label htmlFor="fan-chat-input" className="sr-only">
               Fan chat message
             </label>
@@ -142,26 +137,26 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={`Cheer live (${remaining} left in window)...`}
+              placeholder={`Share a remark (${remaining} left)`}
               maxLength={320}
-              className="flex-1 rounded-xl border border-[#1F2937] bg-[#090D16] px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#10B981] focus:outline-none"
+              className="flex-1 bg-transparent py-1.5 text-[13px] text-[#112240] placeholder:text-[#9CA3AF] focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending || !text.trim()}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981] text-[#090D16] hover:bg-[#34D399] disabled:opacity-40 transition cursor-pointer"
-              aria-label="Send chat message"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E] text-[#F6F3EC] hover:bg-[#14533F] disabled:opacity-30 transition cursor-pointer"
+              aria-label="Send message"
             >
-              <Send className="h-4 w-4" />
+              <ArrowUp className="h-4 w-4" />
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={onOpenAuth}
-            className="w-full rounded-xl bg-[#10B981] py-2.5 text-xs font-bold text-[#090D16] hover:bg-[#34D399] transition cursor-pointer"
+            className="w-full rounded-full bg-[#0B3D2E] py-2.5 text-xs font-semibold tracking-wide text-[#F6F3EC] hover:bg-[#14533F] transition cursor-pointer"
           >
-            Sign in to join live fan chat
+            Sign in to join the Members Lounge
           </button>
         )}
       </form>

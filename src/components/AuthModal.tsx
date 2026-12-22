@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Radio } from 'lucide-react';
+import { X } from 'lucide-react';
 import { api, ApiError, storeAuth } from '../api';
 import type { User } from '../types';
 
@@ -40,41 +40,45 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B3D2E]/35 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-sm rounded-2xl bg-[#111827] border border-[#1F2937] p-5 shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Radio className="h-4 w-4 text-[#EF4444]" />
-            <h2 id="auth-modal-title" className="font-display text-lg font-bold text-white">
-              {mode === 'login' ? 'Sign in to Krikbuzz' : 'Create Fan Account'}
+      <div className="w-full max-w-sm rounded-3xl paper-hero p-6 sm:p-7 shadow-2xl">
+        <div className="flex items-start justify-between mb-5">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B08D3B]">
+              Krikbuzz Members
+            </span>
+            <h2 id="auth-modal-title" className="font-serif-display text-2xl font-bold text-[#112240] mt-0.5">
+              {mode === 'login' ? 'Welcome back' : 'Join the Pavilion'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
+            className="rounded-full p-1.5 text-[#78716C] hover:bg-[#F6F3EC] hover:text-[#112240] cursor-pointer"
             aria-label="Close sign in dialog"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#090D16] p-1 mb-4 border border-[#1F2937]">
+        <div className="flex gap-6 border-b border-[#E4DED0] mb-5">
           <button
             type="button"
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
-              mode === 'login' ? 'bg-[#10B981] text-[#090D16]' : 'text-slate-400 hover:text-white'
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+              mode === 'login'
+                ? 'border-[#0B3D2E] text-[#0B3D2E]'
+                : 'border-transparent text-[#78716C] hover:text-[#112240]'
             }`}
           >
-            Log In
+            Sign In
           </button>
           <button
             type="button"
@@ -82,19 +86,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               setMode('signup');
               setError(null);
             }}
-            className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
-              mode === 'signup' ? 'bg-[#10B981] text-[#090D16]' : 'text-slate-400 hover:text-white'
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+              mode === 'signup'
+                ? 'border-[#0B3D2E] text-[#0B3D2E]'
+                : 'border-transparent text-[#78716C] hover:text-[#112240]'
             }`}
           >
             Sign Up
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="block text-xs font-medium text-slate-300 mb-1">
-                Display Name
+              <label htmlFor="auth-name" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
+                Full Name
               </label>
               <input
                 id="auth-name"
@@ -102,15 +108,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Virat Fan"
-                className="w-full rounded-xl border border-[#1F2937] bg-[#090D16] px-3 py-2 text-sm text-white focus:border-[#10B981] focus:outline-none"
+                placeholder="Aarav Sharma"
+                className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1">
-              Email
+            <label htmlFor="auth-email" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
+              Email Address
             </label>
             <input
               id="auth-email"
@@ -118,13 +124,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="fan@example.com"
-              className="w-full rounded-xl border border-[#1F2937] bg-[#090D16] px-3 py-2 text-sm text-white focus:border-[#10B981] focus:outline-none"
+              placeholder="name@example.com"
+              className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="auth-password" className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#57534E] mb-1.5">
               Password
             </label>
             <input
@@ -135,12 +141,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-[#1F2937] bg-[#090D16] px-3 py-2 text-sm text-white focus:border-[#10B981] focus:outline-none"
+              className="w-full rounded-xl border border-[#DFD8C8] bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#112240] focus:border-[#0B3D2E] focus:bg-white focus:outline-none"
             />
           </div>
 
           {error && (
-            <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <div role="alert" className="rounded-xl border border-[#9E222B]/30 bg-[#9E222B]/8 px-3 py-2 text-xs font-medium text-[#9E222B]">
               {error}
             </div>
           )}
@@ -148,14 +154,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-[#10B981] py-2.5 text-sm font-bold text-[#090D16] hover:bg-[#34D399] disabled:opacity-50 transition cursor-pointer"
+            className="w-full rounded-full bg-[#0B3D2E] py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#F6F3EC] hover:bg-[#14533F] disabled:opacity-50 transition cursor-pointer mt-1"
           >
-            {busy ? 'Please wait...' : mode === 'login' ? 'Log In' : 'Create Fan Account'}
+            {busy ? 'Please wait…' : mode === 'login' ? 'Enter Match Centre' : 'Create Account'}
           </button>
         </form>
 
-        <p className="mt-3 text-[11px] text-slate-500 text-center">
-          New sign-ups receive the <code className="text-slate-300">fan</code> role enforced by the server.
+        <p className="mt-4 text-[11px] text-[#78716C] text-center">
+          New registrations receive the <code className="text-[#0B3D2E]">fan</code> role server-side.
         </p>
       </div>
     </div>

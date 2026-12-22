@@ -24,6 +24,34 @@ interface UseMatchStreamOptions {
   onPredictionScored?: (payload: { innings: number; over: number; results: Array<{ userId: string; points: number; actualRuns: number; actualBucket: string }> }) => void;
 }
 
+function getBrowserClientId(): string {
+  const key = 'krikbuzz_viewer_id';
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = `web-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return `web-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function getTabId(): string {
+  const key = 'krikbuzz_tab_id';
+  try {
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = `tab-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return `tab-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 export function useMatchStream({
   matchId,
   onWicket,
@@ -114,24 +142,219 @@ export function useMatchStream({
     };
   }, [matchId]);
 
-  // Connect WebSocket with deterministic ?since=<lastSeq> replay on reconnect
+  // Connect WebSocket with deterministic ?since=<lastSeq> replay, single-socket guard,
+  // and cross-tab BroadcastChannel sync so multiple tabs update simultaneously.
   useEffect(() => {
     mountedRef.current = true;
+    const clientId = getBrowserClientId();
+    const tabId = getTabId();
+    const channel =
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel(`krikbuzz_live_${matchId}`)
+        : null;
+
+    const handleEvent = (msg: Record<string, unknown>, fromBroadcast = false) => {
+      if (!mountedRef.current) return;
+
+      if (msg.type === 'snapshot') {
+        if (msg.scorecard) {
+          setScorecard(msg.scorecard as Scorecard);
+          cacheOfflineScorecard(matchId, msg.scorecard as Scorecard);
+        }
+        if (Array.isArray(msg.leaderboard)) setLeaderboard(msg.leaderboard as LeaderboardEntry[]);
+        if (Array.isArray(msg.inningsSummaries)) setSummaries(msg.inningsSummaries as InningsSummary[]);
+        if (typeof msg.viewerCount === 'number') setViewerCount(msg.viewerCount);
+        if (typeof msg.instanceId === 'string') setInstanceId(msg.instanceId);
+        if (Array.isArray(msg.recentBalls) && lastSeqRef.current === 0) {
+          const recent = msg.recentBalls as BallEvent[];
+          const sorted = [...recent].sort((a, b) => b.seq - a.seq);
+          setBalls(sorted);
+          if (recent.length > 0) {
+            lastSeqRef.current = Math.max(
+              lastSeqRef.current,
+              ...recent.map((b) => b.seq)
+            );
+          }
+        }
+        setLoading(false);
+        return;
+      }
+
+      if (msg.type === 'replay_complete') {
+        const count = Number(msg.replayedCount || 0);
+        setReplayedCount(count);
+        setConnection('live');
+        if (count > 0) {
+          pushToast({
+            kind: 'info',
+            title: 'Caught up live',
+            body: `Replayed ${count} missed ball${count === 1 ? '' : 's'} in order.`,
+          });
+        }
+        return;
+      }
+
+      if (msg.type === 'ball' && msg.ball) {
+        const ball = msg.ball as BallEvent;
+        if (ball.seq > lastSeqRef.current) {
+          lastSeqRef.current = ball.seq;
+        }
+        setBalls((prev) => {
+          if (prev.some((b) => b.seq === ball.seq)) return prev;
+          return [ball, ...prev].slice(0, 120);
+        });
+        if (msg.scorecard) {
+          setScorecard(msg.scorecard as Scorecard);
+          cacheOfflineScorecard(matchId, msg.scorecard as Scorecard);
+        }
+        if (!msg.replayed && !fromBroadcast) {
+          if (ball.isWicket) {
+            triggerFlash('wicket');
+            onWicketRef.current?.(ball);
+            pushToast({
+              kind: 'wicket',
+              title: `WICKET! ${ball.dismissedBatter || ball.batter}`,
+              body: `${ball.dismissalType || 'out'} • ${ball.bowler} at ${ball.overLabel}`,
+            });
+          } else if (ball.runsBatter === 6 || ball.runsBatter === 4) {
+            triggerFlash('boundary');
+            onBoundaryRef.current?.(ball);
+            pushToast({
+              kind: 'boundary',
+              title: ball.runsBatter === 6 ? 'MASSIVE SIX!' : 'CRACKING FOUR!',
+              body: `${ball.batter} off ${ball.bowler} (${ball.overLabel})`,
+            });
+          } else {
+            triggerFlash('score');
+          }
+          channel?.postMessage(msg);
+        } else if (fromBroadcast && !msg.replayed) {
+          triggerFlash(ball.isWicket ? 'wicket' : ball.runsBatter >= 4 ? 'boundary' : 'score');
+        }
+        return;
+      }
+
+      if (msg.type === 'commentary') {
+        setBalls((prev) =>
+          prev.map((b) =>
+            b.seq === msg.seq
+              ? {
+                  ...b,
+                  commentary: String(msg.commentary ?? ''),
+                  commentarySource: String(msg.source ?? ''),
+                }
+              : b
+          )
+        );
+        if (!fromBroadcast) channel?.postMessage(msg);
+        return;
+      }
+
+      if (msg.type === 'chat' && msg.message) {
+        const chatMsg = msg.message as ChatMessage;
+        setChat((prev) => {
+          if (prev.some((m) => m.id === chatMsg.id)) return prev;
+          return [...prev, chatMsg].slice(-120);
+        });
+        if (!fromBroadcast) channel?.postMessage(msg);
+        return;
+      }
+
+      if (msg.type === 'leaderboard' && Array.isArray(msg.leaderboard)) {
+        setLeaderboard(msg.leaderboard as LeaderboardEntry[]);
+        if (!fromBroadcast) channel?.postMessage(msg);
+        return;
+      }
+
+      if (msg.type === 'prediction_result') {
+        onPredictionRef.current?.(
+          msg as {
+            innings: number;
+            over: number;
+            results: Array<{
+              userId: string;
+              points: number;
+              actualRuns: number;
+              actualBucket: string;
+            }>;
+          }
+        );
+        return;
+      }
+
+      if (msg.type === 'innings_summary' && msg.summary) {
+        const sum = msg.summary as InningsSummary;
+        setSummaries((prev) => {
+          if (prev.some((s) => s.innings === sum.innings)) return prev;
+          return [...prev, sum];
+        });
+        if (!fromBroadcast) {
+          pushToast({
+            kind: 'summary',
+            title: `Innings ${sum.innings} Complete`,
+            body: sum.headline,
+          });
+          channel?.postMessage(msg);
+        }
+        return;
+      }
+
+      if (msg.type === 'presence' && typeof msg.viewerCount === 'number') {
+        setViewerCount(msg.viewerCount);
+        return;
+      }
+
+      if (msg.type === 'reset') {
+        lastSeqRef.current = 0;
+        setBalls([]);
+        setSummaries([]);
+        setLeaderboard((msg.leaderboard as LeaderboardEntry[]) || []);
+        if (msg.scorecard) {
+          setScorecard(msg.scorecard as Scorecard);
+          cacheOfflineScorecard(matchId, msg.scorecard as Scorecard);
+        }
+        if (!fromBroadcast) {
+          pushToast({
+            kind: 'info',
+            title: 'New Match Started',
+            body: 'Demo match has reset for a fresh innings.',
+          });
+          channel?.postMessage(msg);
+        }
+      }
+    };
+
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data && typeof e.data === 'object') {
+          handleEvent(e.data as Record<string, unknown>, true);
+        }
+      };
+    }
 
     const connect = () => {
       if (!mountedRef.current) return;
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (!navigator.onLine) {
         setConnection('offline');
         reconnectTimerRef.current = window.setTimeout(connect, 2500);
         return;
       }
 
+      // Close any existing socket before opening a new one (prevents duplicate WS per tab)
+      const prev = wsRef.current;
+      if (prev && (prev.readyState === WebSocket.OPEN || prev.readyState === WebSocket.CONNECTING)) {
+        wsRef.current = null;
+        prev.close();
+      }
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const since = lastSeqRef.current;
-      const wsUrl =
-        since > 0
-          ? `${protocol}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`
-          : `${protocol}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}`;
+      const base = `${protocol}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&clientId=${encodeURIComponent(clientId)}&tabId=${encodeURIComponent(tabId)}`;
+      const wsUrl = since > 0 ? `${base}&since=${since}` : base;
 
       setConnection(since > 0 ? 'reconnecting' : 'connecting');
 
@@ -139,151 +362,19 @@ export function useMatchStream({
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (ws !== wsRef.current) {
+          ws.close();
+          return;
+        }
         attemptsRef.current = 0;
         if (since > 0) setConnection('replaying');
         else setConnection('live');
       };
 
       ws.onmessage = (event) => {
-        if (!mountedRef.current) return;
+        if (ws !== wsRef.current || !mountedRef.current) return;
         try {
-          const msg = JSON.parse(event.data);
-
-          if (msg.type === 'snapshot') {
-            if (msg.scorecard) {
-              setScorecard(msg.scorecard);
-              cacheOfflineScorecard(matchId, msg.scorecard);
-            }
-            if (Array.isArray(msg.leaderboard)) setLeaderboard(msg.leaderboard);
-            if (Array.isArray(msg.inningsSummaries)) setSummaries(msg.inningsSummaries);
-            if (typeof msg.viewerCount === 'number') setViewerCount(msg.viewerCount);
-            if (msg.instanceId) setInstanceId(msg.instanceId);
-            if (Array.isArray(msg.recentBalls) && lastSeqRef.current === 0) {
-              const sorted = [...msg.recentBalls].sort((a, b) => b.seq - a.seq);
-              setBalls(sorted);
-              if (msg.recentBalls.length > 0) {
-                lastSeqRef.current = Math.max(
-                  lastSeqRef.current,
-                  ...msg.recentBalls.map((b: BallEvent) => b.seq)
-                );
-              }
-            }
-            setLoading(false);
-            return;
-          }
-
-          if (msg.type === 'replay_complete') {
-            setReplayedCount(Number(msg.replayedCount || 0));
-            setConnection('live');
-            if (msg.replayedCount > 0) {
-              pushToast({
-                kind: 'info',
-                title: 'Caught up live',
-                body: `Replayed ${msg.replayedCount} missed ball${msg.replayedCount === 1 ? '' : 's'} in order.`,
-              });
-            }
-            return;
-          }
-
-          if (msg.type === 'ball' && msg.ball) {
-            const ball: BallEvent = msg.ball;
-            if (ball.seq > lastSeqRef.current) {
-              lastSeqRef.current = ball.seq;
-            }
-            setBalls((prev) => {
-              if (prev.some((b) => b.seq === ball.seq)) return prev;
-              return [ball, ...prev].slice(0, 120);
-            });
-            if (msg.scorecard) {
-              setScorecard(msg.scorecard);
-              cacheOfflineScorecard(matchId, msg.scorecard);
-            }
-            if (!msg.replayed) {
-              if (ball.isWicket) {
-                triggerFlash('wicket');
-                onWicketRef.current?.(ball);
-                pushToast({
-                  kind: 'wicket',
-                  title: `WICKET! ${ball.dismissedBatter || ball.batter}`,
-                  body: `${ball.dismissalType || 'out'} • ${ball.bowler} at ${ball.overLabel}`,
-                });
-              } else if (ball.runsBatter === 6 || ball.runsBatter === 4) {
-                triggerFlash('boundary');
-                onBoundaryRef.current?.(ball);
-                pushToast({
-                  kind: 'boundary',
-                  title: ball.runsBatter === 6 ? 'MASSIVE SIX!' : 'CRACKING FOUR!',
-                  body: `${ball.batter} off ${ball.bowler} (${ball.overLabel})`,
-                });
-              } else {
-                triggerFlash('score');
-              }
-            }
-            return;
-          }
-
-          if (msg.type === 'commentary') {
-            setBalls((prev) =>
-              prev.map((b) =>
-                b.seq === msg.seq
-                  ? { ...b, commentary: msg.commentary, commentarySource: msg.source }
-                  : b
-              )
-            );
-            return;
-          }
-
-          if (msg.type === 'chat' && msg.message) {
-            setChat((prev) => {
-              if (prev.some((m) => m.id === msg.message.id)) return prev;
-              return [...prev, msg.message].slice(-120);
-            });
-            return;
-          }
-
-          if (msg.type === 'leaderboard' && Array.isArray(msg.leaderboard)) {
-            setLeaderboard(msg.leaderboard);
-            return;
-          }
-
-          if (msg.type === 'prediction_result') {
-            onPredictionRef.current?.(msg);
-            return;
-          }
-
-          if (msg.type === 'innings_summary' && msg.summary) {
-            setSummaries((prev) => {
-              if (prev.some((s) => s.innings === msg.summary.innings)) return prev;
-              return [...prev, msg.summary];
-            });
-            pushToast({
-              kind: 'summary',
-              title: `Innings ${msg.summary.innings} Complete`,
-              body: msg.summary.headline,
-            });
-            return;
-          }
-
-          if (msg.type === 'presence' && typeof msg.viewerCount === 'number') {
-            setViewerCount(msg.viewerCount);
-            return;
-          }
-
-          if (msg.type === 'reset') {
-            lastSeqRef.current = 0;
-            setBalls([]);
-            setSummaries([]);
-            setLeaderboard(msg.leaderboard || []);
-            if (msg.scorecard) {
-              setScorecard(msg.scorecard);
-              cacheOfflineScorecard(matchId, msg.scorecard);
-            }
-            pushToast({
-              kind: 'info',
-              title: 'New Match Started',
-              body: 'Demo match has reset for a fresh innings.',
-            });
-          }
+          handleEvent(JSON.parse(event.data) as Record<string, unknown>, false);
         } catch {
           // ignore malformed frame
         }
@@ -294,7 +385,8 @@ export function useMatchStream({
       };
 
       ws.onclose = () => {
-        if (!mountedRef.current) return;
+        if (ws !== wsRef.current || !mountedRef.current) return;
+        wsRef.current = null;
         const attempt = attemptsRef.current++;
         const delay = Math.min(8000, 500 * Math.pow(1.6, attempt));
         setConnection(navigator.onLine ? 'reconnecting' : 'offline');
@@ -303,7 +395,6 @@ export function useMatchStream({
     };
 
     const handleOnline = () => {
-      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
         connect();
       }
@@ -311,9 +402,17 @@ export function useMatchStream({
     const handleOffline = () => {
       setConnection('offline');
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+          connect();
+        }
+      }
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     connect();
 
@@ -321,8 +420,12 @@ export function useMatchStream({
       mountedRef.current = false;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
-      wsRef.current?.close();
+      const current = wsRef.current;
+      wsRef.current = null;
+      current?.close();
+      channel?.close();
     };
   }, [matchId, pushToast, triggerFlash]);
 

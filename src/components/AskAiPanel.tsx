@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Mic, MicOff, Send, Sparkles, ShieldCheck, Ban } from 'lucide-react';
+import { ArrowUp, Ban, Mic, MicOff, ShieldCheck, Sparkles } from 'lucide-react';
 import { api, ApiError } from '../api';
 
 interface AskAiPanelProps {
@@ -53,12 +53,11 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
         ...prev,
       ]);
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Unable to reach AI analyst.';
       setHistory((prev) => [
         {
           id: `${Date.now()}`,
           question: clean,
-          answer: msg,
+          answer: err instanceof ApiError ? err.message : 'Unable to reach analyst.',
           refused: true,
           mode: 'error',
           sources: [],
@@ -70,7 +69,6 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
     }
   };
 
-  // Bonus: Voice "Ask the match" using Web Speech API
   const toggleVoice = () => {
     const win = window as unknown as {
       SpeechRecognition?: new () => {
@@ -103,7 +101,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
 
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setVoiceNote('Voice input is not supported in this browser — type your question below.');
+      setVoiceNote('Voice recognition is unavailable in this browser.');
       return;
     }
 
@@ -120,45 +118,44 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
         }
       };
       rec.onerror = () => {
-        setVoiceNote('Could not capture audio. Check microphone permissions.');
+        setVoiceNote('Could not capture audio. Please check microphone permissions.');
         setListening(false);
       };
       rec.onend = () => setListening(false);
       recognitionRef.current = rec;
       setListening(true);
-      setVoiceNote('Listening... ask about scores, batters, or wickets.');
+      setVoiceNote('Listening…');
       rec.start();
     } catch {
-      setVoiceNote('Voice recognition failed to start.');
+      setVoiceNote('Voice recognition could not start.');
       setListening(false);
     }
   };
 
   return (
-    <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-4 space-y-4">
-      <div className="flex items-start justify-between gap-2">
+    <div className="rounded-2xl paper-card border-[#B08D3B]/35 p-5 sm:p-6 space-y-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#4edea3]" aria-hidden="true" />
-            Ask the Match (Grounded AI)
+          <h2 className="font-serif-display text-lg font-bold text-[#112240] flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#B08D3B]" aria-hidden="true" />
+            Almanac Analyst
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Answers strictly from stored ball-by-ball stats — never invents a number.
+          <p className="text-xs text-[#78716C] mt-0.5">
+            Answers drawn exclusively from recorded match statistics.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/12 border border-[#10B981]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4edea3] shrink-0">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#0B3D2E]/8 border border-[#0B3D2E]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#0B3D2E] shrink-0">
           <ShieldCheck className="h-3 w-3" />
           Verified
         </span>
       </div>
 
-      {/* Input + Voice */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void ask(question);
         }}
-        className="flex items-center gap-2"
+        className="flex items-center gap-2 rounded-full border border-[#D8D0BE] bg-[#FAF7F0] pl-4 pr-1.5 py-1.5 focus-within:border-[#0B3D2E] transition"
       >
         <label htmlFor="ask-ai-input" className="sr-only">
           Ask a question about the match
@@ -168,85 +165,74 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask e.g. Who is the top scorer?"
-          className="flex-1 rounded-xl border border-[#1F2937] bg-[#090D16] px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#10B981] focus:outline-none"
+          placeholder="Ask about top scorer, run rate, wickets, or extras…"
+          className="flex-1 bg-transparent py-1 text-[13px] text-[#112240] placeholder:text-[#94A3B8] focus:outline-none"
         />
         <button
           type="button"
           onClick={toggleVoice}
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition cursor-pointer ${
             listening
-              ? 'bg-[#EF4444] border-red-400 text-white animate-pulse'
-              : 'bg-white/[0.04] border-[#1F2937] text-slate-300 hover:text-white'
+              ? 'bg-[#9E222B] border-[#9E222B] text-white animate-pulse'
+              : 'border-[#D8D0BE] bg-white text-[#57534E] hover:text-[#0B3D2E]'
           }`}
           aria-label={listening ? 'Stop voice question' : 'Ask with voice'}
-          title="Voice Ask (Web Speech API)"
+          title="Voice query"
         >
-          {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
         </button>
         <button
           type="submit"
           disabled={loading || !question.trim()}
-          className="inline-flex h-10 px-3.5 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#10B981] text-xs font-bold text-[#090D16] hover:bg-[#34D399] disabled:opacity-40 transition cursor-pointer"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B3D2E] text-[#F6F3EC] hover:bg-[#14533F] disabled:opacity-30 transition cursor-pointer"
+          aria-label="Submit question"
         >
-          <Send className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{loading ? 'Thinking' : 'Ask'}</span>
+          <ArrowUp className="h-4 w-4" />
         </button>
       </form>
 
-      {voiceNote && (
-        <p className="text-[11px] text-[#4edea3]">{voiceNote}</p>
-      )}
+      {voiceNote && <p className="text-[11px] font-medium text-[#0B3D2E] -mt-2">{voiceNote}</p>}
 
-      {/* Quick Prompts */}
       <div className="flex flex-wrap gap-1.5">
         {QUICK_PROMPTS.map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => void ask(p)}
-            className="rounded-full border border-[#1F2937] bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#10B981]/50 hover:text-white transition cursor-pointer"
+            className="rounded-full border border-[#DFD8C8] bg-[#FAF7F0] px-3 py-1 text-[11px] font-medium text-[#334155] hover:border-[#0B3D2E] hover:text-[#0B3D2E] transition cursor-pointer"
           >
             {p}
           </button>
         ))}
       </div>
 
-      {/* History */}
-      <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+      <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
         {history.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#1F2937] px-4 py-6 text-center text-xs text-slate-400">
-            Tap a quick prompt or use the mic to query live match records. Try asking about the weather to test our anti-hallucination guardrail!
+          <div className="border-t border-[#EDE7DA] pt-6 pb-2 text-center font-serif-editorial italic text-[16px] text-[#78716C]">
+            Select an inquiry above or speak via microphone. Questions outside match records are politely declined.
           </div>
         ) : (
           history.map((item) => (
-            <div
-              key={item.id}
-              className={`rounded-xl border p-3 ${
-                item.refused
-                  ? 'border-[#F59E0B]/40 bg-[#F59E0B]/8'
-                  : 'border-[#1F2937] bg-white/[0.03]'
-              }`}
-            >
-              <div className="text-xs font-semibold text-white mb-1">{item.question}</div>
-              <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed flex items-start gap-2">
+            <div key={item.id} className="border-t border-[#EDE7DA] pt-4 first:pt-2">
+              <div className="text-xs font-semibold text-[#78716C] mb-1">{item.question}</div>
+              <p className="font-serif-editorial text-[19px] text-[#112240] leading-snug flex items-start gap-2">
                 {item.refused && (
-                  <Ban className="h-4 w-4 shrink-0 text-[#FBBF24] mt-0.5" aria-label="Refused" />
+                  <Ban className="h-4 w-4 shrink-0 text-[#B08D3B] mt-1" aria-label="Declined" />
                 )}
                 <span>{item.answer}</span>
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
-                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-semibold text-[#4edea3]">
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-[#78716C]">
+                <span className="uppercase tracking-[0.1em] font-semibold text-[#0B3D2E]">
                   {item.mode}
                 </span>
                 {item.refused && (
-                  <span className="rounded bg-[#F59E0B]/15 px-1.5 py-0.5 font-semibold text-[#FBBF24]">
-                    Guardrail Refusal
+                  <span className="uppercase tracking-[0.1em] text-[#8C6D23] font-semibold">
+                    Out of scope
                   </span>
                 )}
                 {item.sources.slice(0, 2).map((s) => (
-                  <span key={s} className="truncate max-w-[160px]">
-                    src: {s}
+                  <span key={s} className="font-mono-num">
+                    {s}
                   </span>
                 ))}
               </div>

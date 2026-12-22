@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { getDb, getAllMatchBalls, getBallsSince, getMatchRow, getInningsSummaries } from './db.js';
 import { computeScorecard } from './cricket.js';
@@ -9,6 +10,8 @@ export class MatchWebSocketHub {
     this.pubsub = pubsub;
     this.rooms = new Map(); // matchId -> Set<clientState>
     this.unsubscribers = new Map(); // matchId -> fn
+    this.snapshotCache = new Map(); // matchId -> { ts, payload }
+    this.presenceTimers = new Map(); // matchId -> timeout
     this.wss = new WebSocketServer({
       server,
       path: '/ws',
@@ -17,7 +20,7 @@ export class MatchWebSocketHub {
 
     this.wss.on('connection', (ws, req) => this.handleConnection(ws, req));
 
-    // Periodic heartbeat to cull zombie sockets
+    // Periodic heartbeat to cull dead/zombie sockets promptly
     this.heartbeatTimer = setInterval(() => {
       for (const room of this.rooms.values()) {
         for (const client of room) {
@@ -33,13 +36,58 @@ export class MatchWebSocketHub {
           }
         }
       }
-    }, 30_000);
+    }, 15_000);
     this.heartbeatTimer.unref?.();
+  }
+
+  getUniqueViewerCount(matchId) {
+    const room = this.rooms.get(matchId);
+    if (!room) return 0;
+    const unique = new Set();
+    for (const client of room) {
+      unique.add(client.viewerId);
+    }
+    return unique.size;
+  }
+
+  getSnapshotData(matchId) {
+    const cached = this.snapshotCache.get(matchId);
+    if (cached && Date.now() - cached.ts < 2000) {
+      return cached.data;
+    }
+    const db = getDb();
+    const match = getMatchRow(db, matchId);
+    if (!match) return null;
+    const allBalls = getAllMatchBalls(db, matchId);
+    const scorecard = computeScorecard(match, allBalls);
+    const leaderboard = getLeaderboard(db, matchId);
+    const summaries = getInningsSummaries(db, matchId);
+    const data = {
+      scorecard,
+      leaderboard,
+      inningsSummaries: summaries,
+      recentBalls: allBalls.slice(-30),
+    };
+    this.snapshotCache.set(matchId, { ts: Date.now(), data });
+    return data;
+  }
+
+  invalidateSnapshot(matchId) {
+    this.snapshotCache.delete(matchId);
   }
 
   ensureRoomSubscribed(matchId) {
     if (this.unsubscribers.has(matchId)) return;
     const unsub = this.pubsub.subscribe(matchId, (message) => {
+      if (
+        message.type === 'ball' ||
+        message.type === 'commentary' ||
+        message.type === 'leaderboard' ||
+        message.type === 'innings_summary' ||
+        message.type === 'reset'
+      ) {
+        this.invalidateSnapshot(matchId);
+      }
       this.broadcastToRoom(matchId, message);
     });
     this.unsubscribers.set(matchId, unsub);
@@ -49,6 +97,12 @@ export class MatchWebSocketHub {
     const room = this.rooms.get(matchId);
     if (room && room.size === 0) {
       this.rooms.delete(matchId);
+      this.snapshotCache.delete(matchId);
+      const timer = this.presenceTimers.get(matchId);
+      if (timer) {
+        clearTimeout(timer);
+        this.presenceTimers.delete(matchId);
+      }
       const unsub = this.unsubscribers.get(matchId);
       if (unsub) {
         unsub();
@@ -99,6 +153,10 @@ export class MatchWebSocketHub {
     const hasSinceParam = url.searchParams.has('since');
     const sinceRaw = url.searchParams.get('since');
     const sinceSeq = hasSinceParam ? Math.max(0, Math.floor(Number(sinceRaw) || 0)) : null;
+    const clientIdParam = (url.searchParams.get('clientId') || '').trim().slice(0, 64);
+    const tabIdParam = (url.searchParams.get('tabId') || '').trim().slice(0, 64);
+    const viewerId = clientIdParam || `sock-${crypto.randomUUID()}`;
+    const tabId = tabIdParam || null;
 
     const db = getDb();
     const match = getMatchRow(db, matchId);
@@ -113,15 +171,32 @@ export class MatchWebSocketHub {
     }
     this.ensureRoomSubscribed(matchId);
 
+    const room = this.rooms.get(matchId);
+    // Strict 1-socket-per-tab rule: if same tabId reconnects, evict stale socket immediately
+    if (tabId) {
+      for (const existing of room) {
+        if (existing.tabId === tabId && existing.ws !== ws) {
+          room.delete(existing);
+          try {
+            existing.ws.terminate();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
     const client = {
       ws,
       matchId,
+      viewerId,
+      tabId,
       isAlive: true,
       replaying: true,
       buffer: [],
       lastSentSeq: sinceSeq ?? 0,
     };
-    this.rooms.get(matchId).add(client);
+    room.add(client);
 
     ws.on('pong', () => {
       client.isAlive = true;
@@ -144,15 +219,13 @@ export class MatchWebSocketHub {
         room.delete(client);
       }
       this.cleanupRoomIfEmpty(matchId);
-      this.broadcastPresence(matchId);
+      this.schedulePresenceBroadcast(matchId);
     });
 
-    // Step 1: Send initial snapshot (match scorecard + meta + viewer count)
-    const allBalls = getAllMatchBalls(db, matchId);
-    const scorecard = computeScorecard(match, allBalls);
-    const leaderboard = getLeaderboard(db, matchId);
-    const summaries = getInningsSummaries(db, matchId);
-    const viewerCount = this.rooms.get(matchId)?.size ?? 1;
+    // Step 1: Send initial cached snapshot (scorecard + meta + unique viewer count)
+    const snap = this.getSnapshotData(matchId);
+    const viewerCount = this.getUniqueViewerCount(matchId);
+    const socketCount = this.rooms.get(matchId)?.size ?? 1;
 
     this.safeSend(
       ws,
@@ -160,11 +233,12 @@ export class MatchWebSocketHub {
         type: 'snapshot',
         instanceId: config.instanceId,
         matchId,
-        scorecard,
-        leaderboard,
-        inningsSummaries: summaries,
-        recentBalls: allBalls.slice(-30),
+        scorecard: snap.scorecard,
+        leaderboard: snap.leaderboard,
+        inningsSummaries: snap.inningsSummaries,
+        recentBalls: snap.recentBalls,
         viewerCount,
+        socketCount,
         replayingFrom: sinceSeq,
       })
     );
@@ -199,7 +273,7 @@ export class MatchWebSocketHub {
         })
       );
     } else {
-      client.lastSentSeq = scorecard.lastSeq;
+      client.lastSentSeq = snap.scorecard.lastSeq;
     }
 
     // Step 3: Drain buffered live messages that arrived during replay, deduping by seq
@@ -213,35 +287,62 @@ export class MatchWebSocketHub {
       this.safeSend(ws, JSON.stringify(queued));
     }
 
-    // Step 4: Announce live presence count
-    this.broadcastPresence(matchId);
+    // Step 4: Throttled presence broadcast (fixes O(N²) connect storms)
+    this.schedulePresenceBroadcast(matchId);
+  }
+
+  schedulePresenceBroadcast(matchId) {
+    if (this.presenceTimers.has(matchId)) return;
+    const timer = setTimeout(() => {
+      this.presenceTimers.delete(matchId);
+      this.broadcastPresence(matchId);
+    }, 250);
+    timer.unref?.();
+    this.presenceTimers.set(matchId, timer);
   }
 
   broadcastPresence(matchId) {
-    const count = this.rooms.get(matchId)?.size ?? 0;
-    if (count === 0) return;
-    const msg = JSON.stringify({ type: 'presence', matchId, viewerCount: count, instanceId: config.instanceId });
-    for (const client of this.rooms.get(matchId) || []) {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) return;
+    const viewerCount = this.getUniqueViewerCount(matchId);
+    const socketCount = room.size;
+    const msg = JSON.stringify({
+      type: 'presence',
+      matchId,
+      viewerCount,
+      socketCount,
+      instanceId: config.instanceId,
+    });
+    for (const client of room) {
       this.safeSend(client.ws, msg);
     }
   }
 
   getStats() {
     const rooms = {};
+    const uniqueRooms = {};
     let totalConnections = 0;
+    let totalUniqueViewers = 0;
     for (const [id, set] of this.rooms.entries()) {
       rooms[id] = set.size;
       totalConnections += set.size;
+      const uniq = this.getUniqueViewerCount(id);
+      uniqueRooms[id] = uniq;
+      totalUniqueViewers += uniq;
     }
     return {
       instanceId: config.instanceId,
       totalConnections,
+      totalUniqueViewers,
       rooms,
+      uniqueRooms,
     };
   }
 
   close() {
     clearInterval(this.heartbeatTimer);
+    for (const timer of this.presenceTimers.values()) clearTimeout(timer);
+    this.presenceTimers.clear();
     this.wss.close();
   }
 }
