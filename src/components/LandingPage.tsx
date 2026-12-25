@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
@@ -18,14 +18,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { LandingPreloader } from './LandingPreloader';
 import '../landing.css';
 
 interface LandingPageProps {
   onOpenLiveApp: () => void;
+  heroReady?: boolean;
 }
-
-const PRELOADER_SESSION_KEY = 'krikbuzz_preloader_seen';
 
 const TICKER_MATCHES = [
   {
@@ -337,50 +335,17 @@ const PhoneMockup: React.FC = () => {
   );
 };
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLiveApp }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onOpenLiveApp,
+  heroReady = true,
+}) => {
   const prefersReduced = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Show preloader ONLY once per browser session
-  const [showPreloader, setShowPreloader] = useState<boolean>(() => {
-    try {
-      return !sessionStorage.getItem(PRELOADER_SESSION_KEY);
-    } catch {
-      return true;
-    }
-  });
-  const [heroReady, setHeroReady] = useState<boolean>(() => !showPreloader);
-
-  const handleExitStart = useCallback(() => {
-    try {
-      sessionStorage.setItem(PRELOADER_SESSION_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-    setHeroReady(true);
-  }, []);
-
-  const handlePreloaderDone = useCallback(() => {
-    try {
-      sessionStorage.setItem(PRELOADER_SESSION_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-    setShowPreloader(false);
-    setHeroReady(true);
-  }, []);
 
   const slideEase = [0.22, 1, 0.36, 1] as const;
 
   return (
     <div className="lp-root min-h-screen flex flex-col">
-      {/* Screen 1: Once-per-session Preloader (< 2.5s) */}
-      {showPreloader && (
-        <LandingPreloader
-          onExitStart={handleExitStart}
-          onComplete={handlePreloaderDone}
-        />
-      )}
 
       {/* Ambient Atmospheric Glows + Subtle Grid */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">

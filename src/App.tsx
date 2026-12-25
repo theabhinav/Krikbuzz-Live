@@ -33,10 +33,41 @@ import { SquadsPanel } from './components/SquadsPanel';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
 import { LandingPage } from './components/LandingPage';
+import { LandingPreloader } from './components/LandingPreloader';
+import './landing.css';
 
 const DEMO_MATCH_ID = 'demo';
+const PRELOADER_SESSION_KEY = 'krikbuzz_preloader_seen';
 
 export const App: React.FC = () => {
+  const [showPreloader, setShowPreloader] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem(PRELOADER_SESSION_KEY);
+    } catch {
+      return true;
+    }
+  });
+  const [heroReady, setHeroReady] = useState<boolean>(() => !showPreloader);
+
+  const handlePreloaderExit = useCallback(() => {
+    try {
+      sessionStorage.setItem(PRELOADER_SESSION_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setHeroReady(true);
+  }, []);
+
+  const handlePreloaderDone = useCallback(() => {
+    try {
+      sessionStorage.setItem(PRELOADER_SESSION_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setShowPreloader(false);
+    setHeroReady(true);
+  }, []);
+
   const [showLanding, setShowLanding] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return !window.location.search.includes('view=live');
@@ -185,11 +216,27 @@ export const App: React.FC = () => {
   };
 
   if (showLanding) {
-    return <LandingPage onOpenLiveApp={openLiveApp} />;
+    return (
+      <>
+        {showPreloader && (
+          <LandingPreloader
+            onExitStart={handlePreloaderExit}
+            onComplete={handlePreloaderDone}
+          />
+        )}
+        <LandingPage onOpenLiveApp={openLiveApp} heroReady={heroReady} />
+      </>
+    );
   }
 
   return (
     <div className="min-h-screen kb-bg text-[var(--kb-text)] flex flex-col overflow-x-clip">
+      {showPreloader && (
+        <LandingPreloader
+          onExitStart={handlePreloaderExit}
+          onComplete={handlePreloaderDone}
+        />
+      )}
       {/* Subtle Ambient SaaS Glow Orbs (behind frosted glass surfaces) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
         <div className="animate-orb absolute -top-28 -left-24 h-[420px] w-[420px] rounded-full bg-indigo-500/20 dark:bg-indigo-500/22 blur-[110px]" />

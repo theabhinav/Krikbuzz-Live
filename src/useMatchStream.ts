@@ -314,6 +314,7 @@ export function useMatchStream({
       if (msg.type === 'reset') {
         lastSeqRef.current = 0;
         setBalls([]);
+        setChat([]);
         setSummaries([]);
         setLeaderboard((msg.leaderboard as LeaderboardEntry[]) || []);
         if (msg.scorecard) {
@@ -324,7 +325,7 @@ export function useMatchStream({
           pushToast({
             kind: 'info',
             title: 'New Match Started',
-            body: 'Demo match has reset for a fresh innings.',
+            body: typeof msg.tossText === 'string' ? msg.tossText : 'Fresh innings & lounge ready.',
           });
           channel?.postMessage(msg);
         }

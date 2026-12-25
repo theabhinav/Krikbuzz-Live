@@ -176,13 +176,35 @@ export class MatchSimulator {
 
   resetMatch(matchId = this.matchId) {
     const db = getDb();
+    const existing = getMatchRow(db, matchId);
+    const metadata = JSON.parse(existing?.metadata_json || '{}');
+
+    // Fair 50/50 random coin toss on every new match (keeps initial demo seed clean for tests)
+    const teamA = { code: existing.team_a_code, name: existing.team_a_name };
+    const teamB = { code: existing.team_b_code, name: existing.team_b_name };
+    const tossWinner = Math.random() < 0.5 ? teamA : teamB;
+    const tossDecision = Math.random() < 0.5 ? 'bat' : 'bowl';
+    const battingFirst =
+      tossDecision === 'bat'
+        ? tossWinner
+        : tossWinner.code === teamA.code
+          ? teamB
+          : teamA;
+    const tossText = `${tossWinner.name} won the toss and elected to ${tossDecision} first`;
+    metadata.battingFirstCode = battingFirst.code;
+
     db.prepare('DELETE FROM balls WHERE match_id = ?').run(matchId);
     db.prepare('DELETE FROM predictions WHERE match_id = ?').run(matchId);
     db.prepare('DELETE FROM innings_summaries WHERE match_id = ?').run(matchId);
-    db.prepare(`UPDATE matches SET status = 'live', updated_at = ? WHERE id = ?`).run(
-      new Date().toISOString(),
-      matchId
-    );
+    db.prepare('DELETE FROM chat_messages WHERE match_id = ?').run(matchId);
+    db.prepare(
+      `DELETE FROM social_circle_messages
+       WHERE circle_id IN (SELECT id FROM social_circles WHERE match_id = ?)`
+    ).run(matchId);
+    db.prepare(
+      `UPDATE matches SET status = 'live', toss_text = ?, metadata_json = ?, updated_at = ? WHERE id = ?`
+    ).run(tossText, JSON.stringify(metadata), new Date().toISOString(), matchId);
+
     const match = getMatchRow(db, matchId);
     const scorecard = computeScorecard(match, []);
     this.pubsub?.publish(matchId, {
@@ -190,6 +212,7 @@ export class MatchSimulator {
       matchId,
       scorecard,
       leaderboard: [],
+      tossText,
     });
     return scorecard;
   }

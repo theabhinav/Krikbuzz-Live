@@ -309,8 +309,12 @@ export function computeScorecard(matchRow, balls) {
     color: matchRow.team_b_color,
   };
 
-  const inn1 = buildInningsStats(balls, 1, teamA, teamB, maxOvers);
-  const inn2 = buildInningsStats(balls, 2, teamB, teamA, maxOvers);
+  const metadata = JSON.parse(matchRow.metadata_json || '{}');
+  const firstBat = metadata.battingFirstCode === teamB.code ? teamB : teamA;
+  const secondBat = firstBat.code === teamA.code ? teamB : teamA;
+
+  const inn1 = buildInningsStats(balls, 1, firstBat, secondBat, maxOvers);
+  const inn2 = buildInningsStats(balls, 2, secondBat, firstBat, maxOvers);
 
   const hasInn2 = inn2.totalBallsRecorded > 0;
   const target = inn1.completed || hasInn2 ? inn1.runs + 1 : null;
@@ -330,28 +334,27 @@ export function computeScorecard(matchRow, balls) {
   let statusText = matchRow.toss_text;
 
   if (chasedDown) {
-    statusText = `${teamB.name} won by ${10 - inn2.wickets} wickets`;
+    statusText = `${secondBat.name} won by ${10 - inn2.wickets} wickets`;
     runsNeeded = 0;
     ballsRemaining = Math.max(0, ballsRemaining);
   } else if (isCompleted) {
     if (inn2.runs === inn1.runs) {
       statusText = 'Match Tied! Super Over pending';
     } else {
-      statusText = `${teamA.name} won by ${inn1.runs - inn2.runs} runs`;
+      statusText = `${firstBat.name} won by ${inn1.runs - inn2.runs} runs`;
     }
     runsNeeded = Math.max(0, (target ?? 0) - inn2.runs);
   } else if (activeInningsNum === 2 && target !== null) {
     runsNeeded = Math.max(0, target - inn2.runs);
     requiredRunRate =
       ballsRemaining > 0 ? Number(((runsNeeded / ballsRemaining) * 6).toFixed(2)) : 0;
-    statusText = `${teamB.code} need ${runsNeeded} off ${ballsRemaining} balls`;
+    statusText = `${secondBat.code} need ${runsNeeded} off ${ballsRemaining} balls`;
   } else if (active.totalBallsRecorded > 0) {
     const projected = Math.round(active.runRate * maxOvers);
-    statusText = `${teamA.code} projected ${projected} • RR ${active.runRate.toFixed(2)}`;
+    statusText = `${firstBat.code} projected ${projected} • RR ${active.runRate.toFixed(2)}`;
   }
 
   // Active crease players (best-effort derived from last ball + not out batters)
-  const metadata = JSON.parse(matchRow.metadata_json || '{}');
   const battingSquad = (metadata.squads && metadata.squads[active.battingTeam.code]) || [];
   const bowlingList = (metadata.bowlers && metadata.bowlers[active.bowlingTeam.code]) || [];
 
@@ -387,21 +390,22 @@ export function computeScorecard(matchRow, balls) {
   const currentBowler =
     active.bowlers.find((b) => b.name === currentBowlerName) || emptyBowler(currentBowlerName);
 
-  // Simple transparent win probability model for visual broadcast telemetry
-  let teamAWinProb = 50;
+  // Simple transparent win probability model relative to innings 1 batting team
+  let firstBatWinProb = 50;
   if (chasedDown) {
-    teamAWinProb = 0;
+    firstBatWinProb = 0;
   } else if (isCompleted) {
-    teamAWinProb = inn1.runs > inn2.runs ? 100 : inn1.runs < inn2.runs ? 0 : 50;
+    firstBatWinProb = inn1.runs > inn2.runs ? 100 : inn1.runs < inn2.runs ? 0 : 50;
   } else if (activeInningsNum === 1) {
     const par = 8.4 * (active.legalBalls / 6);
     const delta = active.runs - par - active.wickets * 7;
-    teamAWinProb = Math.round(Math.max(15, Math.min(88, 52 + delta * 1.15)));
+    firstBatWinProb = Math.round(Math.max(15, Math.min(88, 52 + delta * 1.15)));
   } else if (target !== null && ballsRemaining > 0) {
     const rrrDiff = (requiredRunRate ?? 8) - 8.5;
     const wktBonus = (active.wickets - 3) * 7;
-    teamAWinProb = Math.round(Math.max(4, Math.min(96, 50 + rrrDiff * 8 + wktBonus)));
+    firstBatWinProb = Math.round(Math.max(4, Math.min(96, 50 + rrrDiff * 8 + wktBonus)));
   }
+  const teamAWinProb = firstBat.code === teamA.code ? firstBatWinProb : 100 - firstBatWinProb;
 
   // Next open prediction over
   const nextPredictionOver =
