@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { config } from './config.js';
+import { config } from '../config/index.js';
 
 let geminiClient = null;
 function getGemini() {

@@ -11,7 +11,7 @@ import type {
   SocialCircle,
   SocialCircleMessage,
   User,
-} from './types';
+} from '../types';
 
 const TOKEN_KEY = 'krikbuzz_token';
 const USER_KEY = 'krikbuzz_user';

@@ -3,8 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import bcrypt from 'bcryptjs';
-import { config } from './config.js';
-import { DEMO_MATCH_META } from './cricket.js';
+import { config } from '../config/index.js';
+import { DEMO_MATCH_META } from '../services/cricket.js';
 
 let dbInstance = null;
 

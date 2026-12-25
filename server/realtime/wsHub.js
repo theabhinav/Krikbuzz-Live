@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { getDb, getAllMatchBalls, getBallsSince, getMatchRow, getInningsSummaries } from './db.js';
-import { computeScorecard } from './cricket.js';
-import { getLeaderboard } from './predictions.js';
-import { config } from './config.js';
+import { getDb, getAllMatchBalls, getBallsSince, getMatchRow, getInningsSummaries } from '../db/index.js';
+import { computeScorecard } from '../services/cricket.js';
+import { getLeaderboard } from '../services/predictions.js';
+import { config } from '../config/index.js';
 
 export class MatchWebSocketHub {
   constructor(server, pubsub) {

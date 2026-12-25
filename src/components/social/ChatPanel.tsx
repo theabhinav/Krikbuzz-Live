@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { api, ApiError } from '../api';
-import type { ChatMessage, User } from '../types';
-import { formatTimeAgo } from '../utils';
+import { api, ApiError } from '../../services/api';
+import type { ChatMessage, User } from '../../types';
+import { formatTimeAgo } from '../../utils';
 
 interface ChatPanelProps {
   matchId: string;

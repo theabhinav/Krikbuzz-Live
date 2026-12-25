@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
-import './index.css';
+import './styles/index.css';
 
 // Register Service Worker for PWA offline scorecard support & auto-update immediately
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { api, ApiError, storeAuth } from '../api';
-import type { User } from '../types';
+import { api, ApiError, storeAuth } from '../../services/api';
+import type { User } from '../../types';
 
 interface AuthModalProps {
   open: boolean;

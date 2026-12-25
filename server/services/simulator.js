@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
-import { config } from './config.js';
+import { config } from '../config/index.js';
 import {
   getDb,
   getAllMatchBalls,
   getLastSeq,
   getMatchRow,
-} from './db.js';
+} from '../db/index.js';
 import {
   DEMO_MATCH_META,
   DISMISSAL_TYPES,

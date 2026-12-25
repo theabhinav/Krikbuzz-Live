@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Ban, Mic, MicOff, Send, ShieldCheck, Sparkles } from 'lucide-react';
-import { api, ApiError } from '../api';
+import { api, ApiError } from '../../services/api';
 
 interface AskAiPanelProps {
   matchId: string;

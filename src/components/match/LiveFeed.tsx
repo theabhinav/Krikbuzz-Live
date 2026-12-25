@@ -1,6 +1,6 @@
 import React from 'react';
 import { Award, Sparkles } from 'lucide-react';
-import type { BallEvent, InningsSummary } from '../types';
+import type { BallEvent, InningsSummary } from '../../types';
 import { BallChip } from './BallChip';
 
 interface LiveFeedProps {

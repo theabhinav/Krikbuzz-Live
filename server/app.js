@@ -3,29 +3,29 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
-import { config } from './config.js';
+import { config } from './config/index.js';
 import {
   getDb,
   getAllMatchBalls,
   getBallsSince,
   getMatchRow,
   getInningsSummaries,
-} from './db.js';
-import { computeScorecard, getMatchSummary } from './cricket.js';
+} from './db/index.js';
+import { computeScorecard, getMatchSummary } from './services/cricket.js';
 import {
   signupUser,
   loginUser,
   requireAuth,
   requireAdmin,
   optionalAuth,
-} from './auth.js';
+} from './services/auth.js';
 import {
   createPrediction,
   getUserPredictions,
   getLeaderboard,
-} from './predictions.js';
-import { moderateChatMessage } from './moderation.js';
-import { answerMatchQuestion, getAiStatus } from './ai.js';
+} from './services/predictions.js';
+import { moderateChatMessage } from './services/moderation.js';
+import { answerMatchQuestion, getAiStatus } from './services/ai.js';
 import {
   createCircle,
   getCircleMessages,
@@ -33,7 +33,7 @@ import {
   joinCircleByCode,
   leaveCircle,
   listUserCircles,
-} from './circles.js';
+} from './services/circles.js';
 
 // Sliding-window in-memory rate limiter for fan chat (5 messages / 10 seconds per user)
 export class SlidingWindowRateLimiter {

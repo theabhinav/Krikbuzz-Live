@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Award, Shield, Sparkles, UserCheck } from 'lucide-react';
-import type { BatterStats, BowlerStats, Scorecard } from '../types';
+import type { BatterStats, BowlerStats, Scorecard } from '../../types';
 import { TeamFlag } from './TeamFlag';
 
 interface SquadsPanelProps {

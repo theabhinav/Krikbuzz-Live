@@ -12,29 +12,29 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { api, clearAuth, getStoredUser } from './api';
+import { api, clearAuth, getStoredUser } from './services/api';
 import type { ActiveTab, User } from './types';
-import { useMatchStream } from './useMatchStream';
-import { useTheme } from './useTheme';
+import { useMatchStream } from './hooks/useMatchStream';
+import { useTheme } from './hooks/useTheme';
 import {
   playToneCue,
   requestWicketNotifications,
   sendWicketPushNotification,
 } from './utils';
-import { Header } from './components/Header';
-import { Scoreboard } from './components/Scoreboard';
-import { LiveFeed } from './components/LiveFeed';
-import { PredictPanel } from './components/PredictPanel';
-import { ChatPanel } from './components/ChatPanel';
-import { SocialPanel } from './components/SocialPanel';
-import { AskAiPanel } from './components/AskAiPanel';
-import { ScorecardPanel } from './components/ScorecardPanel';
-import { SquadsPanel } from './components/SquadsPanel';
-import { AdminPanel } from './components/AdminPanel';
-import { AuthModal } from './components/AuthModal';
-import { LandingPage } from './components/LandingPage';
-import { LandingPreloader } from './components/LandingPreloader';
-import './landing.css';
+import { Header } from './components/layout/Header';
+import { Scoreboard } from './components/match/Scoreboard';
+import { LiveFeed } from './components/match/LiveFeed';
+import { PredictPanel } from './components/social/PredictPanel';
+import { ChatPanel } from './components/social/ChatPanel';
+import { SocialPanel } from './components/social/SocialPanel';
+import { AskAiPanel } from './components/ai/AskAiPanel';
+import { ScorecardPanel } from './components/match/ScorecardPanel';
+import { SquadsPanel } from './components/match/SquadsPanel';
+import { AdminPanel } from './components/auth/AdminPanel';
+import { AuthModal } from './components/auth/AuthModal';
+import { LandingPage } from './components/landing/LandingPage';
+import { LandingPreloader } from './components/landing/LandingPreloader';
+import './styles/landing.css';
 
 const DEMO_MATCH_ID = 'demo';
 const PRELOADER_SESSION_KEY = 'krikbuzz_preloader_seen';

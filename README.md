@@ -139,31 +139,47 @@ Latest verified results (`node scripts/full-audit.js`):
 
 ```text
 ├── server/
-│   ├── index.js         # Entry point (DB, PubSub, WSHub, Simulator, HTTP server)
-│   ├── app.js           # Express 5 REST API, rate limiter, static no-store serving
-│   ├── db.js            # SQLite (WAL) schema, migrations, delta ball queries
-│   ├── circles.js       # Private Social Circles (invite codes, members, messages)
-│   ├── cricket.js       # Authoritative scorecard computation (legal balls, extras, RR)
-│   ├── auth.js          # JWT + bcrypt auth, strict role enforcement
-│   ├── predictions.js   # Locking, uniqueness, auto-scoring, leaderboard
-│   ├── moderation.js    # Deterministic + Gemini chat moderation (HTTP 422)
-│   ├── ai.js            # Grounded commentary, Ask-the-match verifier, innings summary
-│   ├── simulator.js     # Always-live looping ball simulator (matchId: demo)
-│   ├── pubsub.js        # Redis Pub/Sub adapter with local EventEmitter fallback
-│   └── wsHub.js         # WebSocket hub (replay buffer, tab dedupe, snapshot cache)
+│   ├── index.js                 # Entry point (HTTP, WS hub, Simulator bootstrap)
+│   ├── app.js                   # Express 5 REST API routes & middleware
+│   ├── config/
+│   │   └── index.js             # Environment config & defaults
+│   ├── db/
+│   │   └── index.js             # SQLite (WAL) schema, migrations & queries
+│   ├── services/
+│   │   ├── auth.js              # JWT + bcrypt auth & strict RBAC
+│   │   ├── cricket.js           # Scorecard computation (legal balls, extras, RR)
+│   │   ├── predictions.js       # Locking, uniqueness, auto-scoring, leaderboard
+│   │   ├── circles.js           # Private watch-party Social Circles
+│   │   ├── ai.js                # Grounded Gemini commentary, Q&A, summary
+│   │   ├── moderation.js        # Deterministic + Gemini chat moderation (422)
+│   │   └── simulator.js         # Always-live looping simulator + random toss
+│   └── realtime/
+│       ├── pubsub.js            # Redis Pub/Sub adapter + local fallback
+│       └── wsHub.js             # WebSocket hub (replay buffer, tab dedupe)
 ├── src/
-│   ├── App.tsx          # Responsive layout, routing tabs, theme wiring, mobile dock
-│   ├── useMatchStream.ts# Reconnect replay hook + BroadcastChannel cross-tab sync
-│   ├── useTheme.ts      # Persistent Light / Dark mode manager
-│   └── components/      # Header, Scoreboard, FieldRadar, Stadium3DModal, LiveFeed, ...
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── styles/                  # index.css (SaaS glass), landing.css
+│   ├── types/                   # Shared TypeScript interfaces
+│   ├── services/                # api.ts (REST client + offline cache)
+│   ├── hooks/                   # useMatchStream.ts, useTheme.ts
+│   ├── utils/                   # Notifications, audio cues, formatters
+│   └── components/
+│       ├── layout/              # Header.tsx
+│       ├── landing/             # LandingPage.tsx, LandingPreloader.tsx
+│       ├── match/               # Scoreboard, LiveFeed, Scorecard, Squads, FieldRadar, 3D Stadium
+│       ├── social/              # PredictPanel, ChatPanel, SocialPanel
+│       ├── ai/                  # AskAiPanel.tsx
+│       └── auth/                # AuthModal.tsx, AdminPanel.tsx
 ├── public/
-│   ├── images/          # Photorealistic aerial cricket ground texture
-│   ├── sw.js            # Network-first PWA service worker (offline scorecard cache)
+│   ├── images/                  # Photorealistic aerial cricket ground texture
+│   ├── icons/                   # PWA app icon
+│   ├── sw.js                    # Network-first PWA service worker
 │   └── manifest.webmanifest
 ├── tests/contract.test.js
 ├── scripts/
-│   ├── loadtest.js      # 50-client WS load & replay verification
-│   └── full-audit.js    # 100-client full M1–M6 & tab-dedupe audit
+│   ├── loadtest.js              # 50-client WS load & replay verification
+│   └── full-audit.js            # 100-client full M1–M6 & Social Circles audit
 └── ARCHITECTURE.md
 ```
 

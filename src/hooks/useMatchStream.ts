@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { api, cacheOfflineScorecard, getOfflineScorecard, getWsBaseUrl } from './api';
+import { api, cacheOfflineScorecard, getOfflineScorecard, getWsBaseUrl } from '../services/api';
 import type {
   BallEvent,
   ChatMessage,
   InningsSummary,
   LeaderboardEntry,
   Scorecard,
-} from './types';
+} from '../types';
 
 export type ConnectionState = 'connecting' | 'live' | 'replaying' | 'reconnecting' | 'offline';
 

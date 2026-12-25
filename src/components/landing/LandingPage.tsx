@@ -18,7 +18,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import '../landing.css';
+import '../../styles/landing.css';
 
 interface LandingPageProps {
   onOpenLiveApp: () => void;

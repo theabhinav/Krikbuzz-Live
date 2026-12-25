@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box } from 'lucide-react';
-import type { BallEvent } from '../types';
+import type { BallEvent } from '../../types';
 
 interface FieldRadarProps {
   balls: BallEvent[];

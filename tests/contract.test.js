@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { WebSocket } from 'ws';
-import { createDatabase, setDbForTesting } from '../server/db.js';
-import { MatchPubSub } from '../server/pubsub.js';
-import { MatchWebSocketHub } from '../server/wsHub.js';
-import { MatchSimulator } from '../server/simulator.js';
+import { createDatabase, setDbForTesting } from '../server/db/index.js';
+import { MatchPubSub } from '../server/realtime/pubsub.js';
+import { MatchWebSocketHub } from '../server/realtime/wsHub.js';
+import { MatchSimulator } from '../server/services/simulator.js';
 import { createApp } from '../server/app.js';
-import { formatOvers, getRunBucket, scorePredictionBucket } from '../server/cricket.js';
-import { deterministicModeration } from '../server/moderation.js';
-import { config } from '../server/config.js';
+import { formatOvers, getRunBucket, scorePredictionBucket } from '../server/services/cricket.js';
+import { deterministicModeration } from '../server/services/moderation.js';
+import { config } from '../server/config/index.js';
 
 function startTestServer() {
   const db = createDatabase(':memory:');

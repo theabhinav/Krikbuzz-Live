@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { createClient } from 'redis';
-import { config } from './config.js';
+import { config } from '../config/index.js';
 
 const CHANNEL_PREFIX = 'krikbuzz:match:';
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Clock, Lock, Trophy } from 'lucide-react';
-import { api, ApiError } from '../api';
-import type { LeaderboardEntry, PredictionRecord, Scorecard, User } from '../types';
+import { api, ApiError } from '../../services/api';
+import type { LeaderboardEntry, PredictionRecord, Scorecard, User } from '../../types';
 
 interface PredictPanelProps {
   matchId: string;

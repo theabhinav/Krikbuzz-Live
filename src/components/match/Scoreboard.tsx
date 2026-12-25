@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
-import type { BallEvent, Scorecard } from '../types';
-import type { ThemeMode } from '../useTheme';
+import type { BallEvent, Scorecard } from '../../types';
+import type { ThemeMode } from '../../hooks/useTheme';
 import { BallChip } from './BallChip';
 import { TeamFlag } from './TeamFlag';
 import { FieldRadar } from './FieldRadar';

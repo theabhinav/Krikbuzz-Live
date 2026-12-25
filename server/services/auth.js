@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { config } from './config.js';
-import { getDb } from './db.js';
+import { config } from '../config/index.js';
+import { getDb } from '../db/index.js';
 
 export function signToken(user) {
   return jwt.sign(

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Scorecard } from '../types';
+import type { Scorecard } from '../../types';
 import { TeamFlag } from './TeamFlag';
 
 interface ScorecardPanelProps {

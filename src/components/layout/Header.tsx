@@ -11,9 +11,9 @@ import {
   VolumeX,
   WifiOff,
 } from 'lucide-react';
-import type { ConnectionState } from '../useMatchStream';
-import type { ActiveTab, User } from '../types';
-import type { ThemeMode } from '../useTheme';
+import type { ConnectionState } from '../../hooks/useMatchStream';
+import type { ActiveTab, User } from '../../types';
+import type { ThemeMode } from '../../hooks/useTheme';
 
 interface HeaderProps {
   viewerCount: number;

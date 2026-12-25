@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Eye, Layers, RotateCcw, X } from 'lucide-react';
-import type { BallEvent, Scorecard } from '../types';
-import type { ThemeMode } from '../useTheme';
+import type { BallEvent, Scorecard } from '../../types';
+import type { ThemeMode } from '../../hooks/useTheme';
 import { BallChip } from './BallChip';
 
 interface Stadium3DModalProps {

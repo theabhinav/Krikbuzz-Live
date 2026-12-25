@@ -10,9 +10,9 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { api, ApiError } from '../api';
-import type { Scorecard, SocialCircle, SocialCircleMessage, User } from '../types';
-import { formatTimeAgo } from '../utils';
+import { api, ApiError } from '../../services/api';
+import type { Scorecard, SocialCircle, SocialCircleMessage, User } from '../../types';
+import { formatTimeAgo } from '../../utils';
 
 interface SocialPanelProps {
   matchId: string;

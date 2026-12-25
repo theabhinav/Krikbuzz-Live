@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getDb, getAllMatchBalls, getMatchRow } from './db.js';
+import { getDb, getAllMatchBalls, getMatchRow } from '../db/index.js';
 import { computeScorecard, scorePredictionBucket } from './cricket.js';
 
 export const VALID_BUCKETS = ['0-5', '6-10', '11+'];

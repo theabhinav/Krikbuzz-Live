@@ -1,9 +1,9 @@
 import http from 'node:http';
-import { config } from './config.js';
-import { getDb } from './db.js';
-import { MatchPubSub } from './pubsub.js';
-import { MatchWebSocketHub } from './wsHub.js';
-import { MatchSimulator } from './simulator.js';
+import { config } from './config/index.js';
+import { getDb } from './db/index.js';
+import { MatchPubSub } from './realtime/pubsub.js';
+import { MatchWebSocketHub } from './realtime/wsHub.js';
+import { MatchSimulator } from './services/simulator.js';
 import { createApp } from './app.js';
 
 async function main() {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, Play, RotateCcw, Server, Shield, Sparkles } from 'lucide-react';
-import { api, ApiError } from '../api';
-import type { HealthInfo } from '../types';
+import { api, ApiError } from '../../services/api';
+import type { HealthInfo } from '../../types';
 
 interface AdminPanelProps {
   matchId: string;
