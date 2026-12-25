@@ -143,7 +143,18 @@ export function joinCircleByCode(db, { matchId, inviteCode, userId }) {
   return { status: 200, circle: hydrateCircle(db, row), alreadyMember: false };
 }
 
-export function isCircleMember(db, circleId, userId) {
+export function isCircleMember(db, circleId, userId, matchId) {
+  if (matchId) {
+    const row = db
+      .prepare(
+        `SELECT m.user_id
+         FROM social_circle_members m
+         JOIN social_circles c ON c.id = m.circle_id
+         WHERE m.circle_id = ? AND m.user_id = ? AND c.match_id = ?`
+      )
+      .get(circleId, userId, matchId);
+    return Boolean(row);
+  }
   const row = db
     .prepare('SELECT user_id FROM social_circle_members WHERE circle_id = ? AND user_id = ?')
     .get(circleId, userId);
@@ -173,7 +184,13 @@ export function getCircleMessages(db, circleId, limit = 60) {
   }));
 }
 
-export function leaveCircle(db, circleId, userId) {
+export function leaveCircle(db, circleId, userId, matchId) {
+  if (matchId) {
+    const circle = db
+      .prepare('SELECT id FROM social_circles WHERE id = ? AND match_id = ?')
+      .get(circleId, matchId);
+    if (!circle) return { left: false };
+  }
   const res = db
     .prepare('DELETE FROM social_circle_members WHERE circle_id = ? AND user_id = ?')
     .run(circleId, userId);

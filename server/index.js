@@ -47,6 +47,14 @@ async function main() {
       `   AI Engine: ${config.geminiApiKey ? `Google AI Studio (${config.geminiModel})` : 'Grounded fallback (set GEMINI_API_KEY in .env for Gemini)'}`
     );
     console.log(`   Admin:     ${config.adminEmail} (seeded from env/default)\n`);
+    if (config.nodeEnv === 'production') {
+      if (config.jwtSecret.includes('dev-secret-change-in-production')) {
+        console.warn('[security] WARNING: JWT_SECRET is using the default dev secret. Set a strong secret in production.');
+      }
+      if (config.adminPassword === 'Admin@12345') {
+        console.warn('[security] WARNING: ADMIN_PASSWORD is using the default password. Change it before public launch.');
+      }
+    }
     simulator.start();
   });
 

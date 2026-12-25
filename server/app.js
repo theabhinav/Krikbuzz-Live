@@ -44,6 +44,13 @@ export class SlidingWindowRateLimiter {
   }
 
   check(key, now = Date.now()) {
+    if (this.hits.size > 500) {
+      for (const [k, tsList] of this.hits.entries()) {
+        const fresh = tsList.filter((t) => now - t < this.windowMs);
+        if (fresh.length === 0) this.hits.delete(k);
+        else this.hits.set(k, fresh);
+      }
+    }
     const timestamps = (this.hits.get(key) || []).filter((t) => now - t < this.windowMs);
     if (timestamps.length >= this.maxMessages) {
       const oldest = timestamps[0];
@@ -67,13 +74,37 @@ export class SlidingWindowRateLimiter {
 
 export function createApp({ pubsub, simulator, wsHub }) {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
   const chatLimiter = new SlidingWindowRateLimiter(
     config.chatRateLimit.maxMessages,
     config.chatRateLimit.windowMs
   );
+  const authLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
+  app.use((_req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.set('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    next();
+  });
 
   app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '100kb' }));
+
+  const enforceAuthRateLimit = (req, res, next) => {
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const rate = authLimiter.check(key);
+    if (!rate.allowed) {
+      res.set('Retry-After', String(Math.ceil(rate.retryAfterMs / 1000)));
+      return res.status(429).json({
+        error: 'Too many authentication attempts. Please try again shortly.',
+      });
+    }
+    next();
+  };
 
   // -----------------------------------------------------------------------
   // Health & Status
@@ -96,7 +127,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
   // -----------------------------------------------------------------------
   // Auth (M1)
   // -----------------------------------------------------------------------
-  app.post('/api/auth/signup', (req, res) => {
+  app.post('/api/auth/signup', enforceAuthRateLimit, (req, res) => {
     const result = signupUser(req.body || {});
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
@@ -107,7 +138,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', enforceAuthRateLimit, (req, res) => {
     const result = loginUser(req.body || {});
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
@@ -338,7 +369,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
-    if (!isCircleMember(db, req.params.circleId, req.user.id)) {
+    if (!isCircleMember(db, req.params.circleId, req.user.id, match.id)) {
       return res.status(403).json({ error: 'You are not a member of this circle.' });
     }
     res.json({
@@ -352,7 +383,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
     if (!match) {
       return res.status(404).json({ error: 'Match not found.' });
     }
-    if (!isCircleMember(db, req.params.circleId, req.user.id)) {
+    if (!isCircleMember(db, req.params.circleId, req.user.id, match.id)) {
       return res.status(403).json({ error: 'You are not a member of this circle.' });
     }
 
@@ -408,7 +439,7 @@ export function createApp({ pubsub, simulator, wsHub }) {
 
   app.delete('/api/matches/:id/circles/:circleId/leave', requireAuth, (req, res) => {
     const db = getDb();
-    const out = leaveCircle(db, req.params.circleId, req.user.id);
+    const out = leaveCircle(db, req.params.circleId, req.user.id, req.params.id);
     if (!out.left) {
       return res.status(404).json({ error: 'Not a member of this circle.' });
     }

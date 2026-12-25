@@ -36,7 +36,7 @@ export function extractBearerToken(req) {
 export function resolveUserFromToken(token) {
   if (!token) return null;
   try {
-    const payload = jwt.verify(token, config.jwtSecret);
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     const db = getDb();
     const row = db
       .prepare('SELECT id, email, name, role, created_at FROM users WHERE id = ?')
