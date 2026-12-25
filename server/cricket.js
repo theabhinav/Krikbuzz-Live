@@ -449,6 +449,8 @@ export function computeScorecard(matchRow, balls) {
       locked: !predictionOpen,
       ballsLeftInCurrentOver: Math.max(0, 6 - active.currentOver.legalBalls),
     },
+    squads: metadata.squads || DEMO_MATCH_META.squads,
+    bowlers: metadata.bowlers || DEMO_MATCH_META.bowlers,
     innings: [inn1, inn2],
   };
 }

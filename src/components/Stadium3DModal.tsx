@@ -873,18 +873,36 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       head.lookAt(0, 0, 0);
       scene.add(head);
 
-      // Soft volumetric halo glow on floodlight head (especially striking at night)
-      const haloGlow = new THREE.Mesh(
-        new THREE.SphereGeometry(isDark ? 6.4 : 4.2, 16, 16),
-        new THREE.MeshBasicMaterial({
-          color: isDark ? 0xfef3c7 : 0xffffff,
+      // Soft radial-gradient floodlight glow sprite (no hard sphere edge!)
+      const glowCanvas = document.createElement('canvas');
+      glowCanvas.width = 128;
+      glowCanvas.height = 128;
+      const gctx = glowCanvas.getContext('2d')!;
+      const grad = gctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      if (isDark) {
+        grad.addColorStop(0, 'rgba(255, 250, 224, 0.95)');
+        grad.addColorStop(0.28, 'rgba(253, 230, 138, 0.42)');
+        grad.addColorStop(0.62, 'rgba(251, 191, 36, 0.12)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+        grad.addColorStop(0.4, 'rgba(255, 252, 235, 0.22)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      }
+      gctx.fillStyle = grad;
+      gctx.fillRect(0, 0, 128, 128);
+      const glowTex = new THREE.CanvasTexture(glowCanvas);
+      const haloSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
           transparent: true,
-          opacity: isDark ? 0.16 : 0.08,
           depthWrite: false,
+          blending: THREE.AdditiveBlending,
         })
       );
-      haloGlow.position.set(Math.sin(a) * (r - 1), 34.2, Math.cos(a) * (r - 1));
-      scene.add(haloGlow);
+      haloSprite.scale.set(isDark ? 18 : 11, isDark ? 18 : 11, 1);
+      haloSprite.position.set(Math.sin(a) * (r - 1.2), 34.4, Math.cos(a) * (r - 1.2));
+      scene.add(haloSprite);
     }
 
     // 7. 22-Yard Clay Pitch + Stumps & Bails

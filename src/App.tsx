@@ -7,6 +7,7 @@ import {
   Shield,
   Sparkles,
   Target,
+  UserCheck,
   Users,
   WifiOff,
   X,
@@ -28,6 +29,7 @@ import { ChatPanel } from './components/ChatPanel';
 import { SocialPanel } from './components/SocialPanel';
 import { AskAiPanel } from './components/AskAiPanel';
 import { ScorecardPanel } from './components/ScorecardPanel';
+import { SquadsPanel } from './components/SquadsPanel';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
 import { LandingPage } from './components/LandingPage';
@@ -162,6 +164,7 @@ export const App: React.FC = () => {
     { id: 'social', label: 'Social', icon: <Users className="h-3.5 w-3.5" /> },
     { id: 'ask', label: 'Analyst', icon: <Sparkles className="h-3.5 w-3.5" /> },
     { id: 'scorecard', label: 'Scorecard', icon: <BarChart2 className="h-3.5 w-3.5" /> },
+    { id: 'squads', label: 'Squads', icon: <UserCheck className="h-3.5 w-3.5" /> },
     ...(user?.role === 'admin'
       ? [{ id: 'admin' as ActiveTab, label: 'Director', icon: <Shield className="h-3.5 w-3.5" /> }]
       : []),
@@ -313,6 +316,7 @@ export const App: React.FC = () => {
                 )}
                 {activeTab === 'ask' && <AskAiPanel matchId={DEMO_MATCH_ID} />}
                 {activeTab === 'scorecard' && <ScorecardPanel scorecard={scorecard} />}
+                {activeTab === 'squads' && <SquadsPanel scorecard={scorecard} />}
                 {activeTab === 'admin' && user?.role === 'admin' && (
                   <AdminPanel matchId={DEMO_MATCH_ID} />
                 )}

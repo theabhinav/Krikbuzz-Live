@@ -139,6 +139,8 @@ export interface Scorecard {
     ballsLeftInCurrentOver: number;
   };
   innings: InningsStats[];
+  squads?: Record<string, string[]>;
+  bowlers?: Record<string, string[]>;
 }
 
 export interface MatchSummary {
@@ -302,4 +304,4 @@ export interface SocialCircleMessage {
   createdAt: string;
 }
 
-export type ActiveTab = 'live' | 'predict' | 'chat' | 'social' | 'ask' | 'scorecard' | 'admin';
+export type ActiveTab = 'live' | 'predict' | 'chat' | 'social' | 'ask' | 'scorecard' | 'squads' | 'admin';

@@ -105,29 +105,30 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none group"
           >
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_-4px_rgba(67,56,202,0.5)] group-hover:scale-105 transition-transform">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-                {/* Angled Cricket Bat */}
-                <g transform="rotate(38 10.2 12.2)">
-                  <rect x="9.3" y="2.3" width="1.8" height="5.6" rx="0.9" fill="currentColor" />
+              <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" aria-hidden="true">
+                {/* Bold Cricket Bat */}
+                <g transform="rotate(38 10 12.2)">
+                  <rect x="8.9" y="1.9" width="2.2" height="5.8" rx="1.1" fill="#FFFFFF" />
                   <path
-                    d="M8.6 7.5h3.2c.6 0 1 .4 1.1 1l.4 1.1v8.7a1.5 1.5 0 0 1-1.5 1.5H8.6a1.5 1.5 0 0 1-1.5-1.5V9.6l.4-1.1c.1-.6.5-1 1.1-1Z"
-                    fill="currentColor"
+                    d="M7.6 7.4h4.8c.7 0 1.2.5 1.3 1.2l.4 1.3v9a1.8 1.8 0 0 1-1.8 1.8H7.7a1.8 1.8 0 0 1-1.8-1.8v-9l.4-1.3c.1-.7.6-1.2 1.3-1.2Z"
+                    fill="#FFFFFF"
                   />
                   <path
-                    d="M10.2 8.2v3.6"
-                    className="stroke-[#4338CA] dark:stroke-[#6366F1]"
-                    strokeWidth="0.9"
+                    d="M10 8.2v3.9"
+                    stroke="#4338CA"
+                    strokeWidth="1.05"
                     strokeLinecap="round"
                   />
+                  <path d="M8.8 4.4h2.4" stroke="#4338CA" strokeWidth="0.9" strokeLinecap="round" />
                 </g>
-                {/* Stitched Cricket Ball */}
-                <circle cx="18.2" cy="17.2" r="3.4" fill="currentColor" />
+                {/* Stitched Golden-Amber Cricket Ball */}
+                <circle cx="18.3" cy="17.2" r="3.6" fill="#FBBF24" />
                 <path
-                  d="M16 14.9c1.1 1 2.2 2.1 4.4 4.5"
-                  className="stroke-[#4338CA] dark:stroke-[#6366F1]"
-                  strokeWidth="0.95"
+                  d="M15.9 14.8c1.2 1.1 2.4 2.3 4.7 4.7"
+                  stroke="#FFFFFF"
+                  strokeWidth="1"
                   strokeLinecap="round"
-                  strokeDasharray="1.2 1"
+                  strokeDasharray="1.3 1"
                 />
               </svg>
             </span>
@@ -150,7 +151,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Center: Frosted SaaS Pill Navigation */}
         <nav
           aria-label="Primary sections"
-          className="hidden lg:flex items-center gap-1 rounded-xl kb-nav-track p-1"
+          className="hidden lg:flex items-center gap-0.5 rounded-xl kb-nav-track p-1"
         >
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
@@ -160,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => onSelectTab(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold transition-all cursor-pointer ${
+                className={`relative inline-flex items-center gap-1 rounded-lg px-2.5 xl:px-3 py-1.5 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   selected
                     ? 'kb-nav-pill-active'
                     : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)] hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
