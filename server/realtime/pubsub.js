@@ -47,7 +47,14 @@ export class MatchPubSub {
 
       this.mode = 'redis';
       this.connected = true;
-      console.log(`[pubsub:${config.instanceId}] Connected to Redis Pub/Sub at ${config.redisUrl}`);
+      let safeTarget = 'redis';
+      try {
+        const parsed = new URL(config.redisUrl);
+        safeTarget = `${parsed.protocol}//${parsed.host}`;
+      } catch {
+        safeTarget = 'redis';
+      }
+      console.log(`[pubsub:${config.instanceId}] Connected to Redis Pub/Sub (${safeTarget})`);
     } catch (err) {
       console.warn(
         `[pubsub:${config.instanceId}] Redis unavailable (${err.message}); falling back to local in-memory bus.`
