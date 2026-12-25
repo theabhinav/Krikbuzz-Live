@@ -31,7 +31,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
   return (
     <section
       aria-label="Live Match Scoreboard"
-      className={`rounded-2xl kb-hero p-5 sm:p-6 ${flashClass}`}
+      className={`rounded-3xl kb-hero p-5 sm:p-6 lg:p-7 ${flashClass}`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Left Broadcast Scoreline */}
@@ -73,11 +73,11 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[var(--kb-surface-muted)] border border-[var(--kb-border)] px-3 py-1 font-mono-num text-[11px] font-semibold text-[var(--kb-text)]">
+              <span className="rounded-full kb-glass-pill px-3 py-1 font-mono-num text-[11px] font-semibold text-[var(--kb-text)]">
                 CRR {scorecard.runRate.toFixed(2)}
               </span>
               {scorecard.requiredRunRate !== null && (
-                <span className="rounded-full bg-[var(--kb-surface-muted)] border border-[var(--kb-border)] px-3 py-1 font-mono-num text-[11px] font-semibold text-[var(--kb-text)]">
+                <span className="rounded-full kb-glass-pill px-3 py-1 font-mono-num text-[11px] font-semibold text-[var(--kb-text)]">
                   RRR {scorecard.requiredRunRate.toFixed(2)}
                 </span>
               )}
@@ -87,7 +87,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
                 </span>
               )}
               {prevInn && (
-                <span className="rounded-full bg-[var(--kb-surface-muted)] border border-[var(--kb-border)] px-3 py-1 font-mono-num text-[11px] font-medium text-[var(--kb-text-secondary)]">
+                <span className="rounded-full kb-glass-pill px-3 py-1 font-mono-num text-[11px] font-medium text-[var(--kb-text-secondary)]">
                   {prevInn.battingTeam.code} {prevInn.runs}/{prevInn.wickets}
                 </span>
               )}
@@ -109,13 +109,13 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
                 {scorecard.teamB.code} {probB}%
               </span>
             </div>
-            <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--kb-surface-soft)]">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--kb-glass-track)] p-[2px] border border-[var(--kb-border)]">
               <div
-                className="h-full bg-[#4338CA] dark:bg-[#6366F1] transition-all duration-700"
+                className="h-full rounded-l-full bg-gradient-to-r from-[#4338CA] to-[#6366F1] dark:from-[#6366F1] dark:to-[#818CF8] transition-all duration-700"
                 style={{ width: `${probA}%` }}
               />
               <div
-                className="h-full bg-[#C99A2E] dark:bg-[#F59E0B] transition-all duration-700"
+                className="h-full rounded-r-full bg-gradient-to-r from-[#D97706] to-[#F59E0B] transition-all duration-700"
                 style={{ width: `${probB}%` }}
               />
             </div>
@@ -149,12 +149,12 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
             </span>
           </div>
 
-          {/* 3 Clean Horizontal Stat Cards */}
+          {/* 3 Clean Horizontal Glass Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
             {scorecard.activeBatters.map((bat) => (
               <div
                 key={bat.name}
-                className="rounded-xl kb-soft-tile px-3.5 py-2.5 flex items-center justify-between gap-2"
+                className="rounded-2xl kb-soft-tile px-3.5 py-2.5 flex items-center justify-between gap-2 hover:-translate-y-0.5"
               >
                 <div className="min-w-0">
                   <div className="text-[13px] font-bold text-[var(--kb-text)] truncate">
@@ -178,7 +178,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({ scorecard, balls, flash,
               </div>
             ))}
 
-            <div className="rounded-xl kb-soft-tile px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="rounded-2xl kb-soft-tile px-3.5 py-2.5 flex items-center justify-between gap-2 hover:-translate-y-0.5">
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-[var(--kb-text)] truncate">
                   {scorecard.currentBowler.name}

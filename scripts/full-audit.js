@@ -17,12 +17,12 @@ function cleanupDb() {
 }
 
 async function waitHealth() {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     try {
       const r = await fetch(`${BASE}/api/health`);
       if (r.ok) return r.json();
     } catch {}
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error('Server did not start in time');
 }
@@ -290,6 +290,53 @@ async function run() {
     assert.equal(askNo.status, 200);
     assert.equal(askNo.body.refused, true);
     console.log('✅ M6 AI: async commentary on every ball + grounded Q&A + refusal guardrail');
+
+    // 6b. Social Circles (create, invite join, privacy 403, moderated chat 422, clean chat 201)
+    const circleRes = await api('/api/matches/demo/circles', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fanToken}` },
+      body: JSON.stringify({ name: 'Hostel Watch Party' }),
+    });
+    assert.equal(circleRes.status, 201);
+    const { id: circleId, inviteCode } = circleRes.body.circle;
+    assert.ok(inviteCode && inviteCode.length === 6);
+
+    // Non-member cannot read private circle messages (403)
+    const forbiddenRead = await api(`/api/matches/demo/circles/${circleId}/messages`, {
+      headers: { Authorization: `Bearer ${fan2.body.token}` },
+    });
+    assert.equal(forbiddenRead.status, 403);
+
+    // Friend joins via invite code
+    const joinRes = await api('/api/matches/demo/circles/join', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fan2.body.token}` },
+      body: JSON.stringify({ inviteCode }),
+    });
+    assert.equal(joinRes.status, 200);
+    assert.equal(joinRes.body.circle.memberCount, 2);
+
+    // Moderated abusive message blocked (422)
+    const circleAbuse = await api(`/api/matches/demo/circles/${circleId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fan2.body.token}` },
+      body: JSON.stringify({ text: 'you fucking idiot' }),
+    });
+    assert.equal(circleAbuse.status, 422);
+
+    // Clean message allowed (201) and readable by circle members
+    const circleMsg = await api(`/api/matches/demo/circles/${circleId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fanToken}` },
+      body: JSON.stringify({ text: 'What a shot! Watching live together!' }),
+    });
+    assert.equal(circleMsg.status, 201);
+    const readMsgs = await api(`/api/matches/demo/circles/${circleId}/messages`, {
+      headers: { Authorization: `Bearer ${fan2.body.token}` },
+    });
+    assert.equal(readMsgs.status, 200);
+    assert.equal(readMsgs.body.messages.length, 1);
+    console.log('✅ Social Circles: create, invite join, non-member 403, AI mod 422, private chat 201');
 
     // Final health check — confirm server alive and zero leaked connections
     await new Promise((r) => setTimeout(r, 250));

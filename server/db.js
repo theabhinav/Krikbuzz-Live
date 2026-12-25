@@ -147,6 +147,44 @@ function migrate(db) {
       UNIQUE(match_id, innings),
       FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS social_circles (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      invite_code TEXT NOT NULL UNIQUE,
+      creator_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_circles_match ON social_circles(match_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS social_circle_members (
+      circle_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (circle_id, user_id),
+      FOREIGN KEY (circle_id) REFERENCES social_circles(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_circle_members_user ON social_circle_members(user_id);
+
+    CREATE TABLE IF NOT EXISTS social_circle_messages (
+      id TEXT PRIMARY KEY,
+      circle_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      user_role TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (circle_id) REFERENCES social_circles(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_circle_msgs_time ON social_circle_messages(circle_id, created_at DESC);
   `);
 }
 

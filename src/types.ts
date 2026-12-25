@@ -268,4 +268,38 @@ export interface AskResponse {
   guardrailTriggered?: boolean;
 }
 
-export type ActiveTab = 'live' | 'predict' | 'chat' | 'ask' | 'scorecard' | 'admin';
+export interface SocialCircleMember {
+  id: string;
+  name: string;
+  role: UserRole;
+  joinedAt: string;
+}
+
+export interface SocialCircle {
+  id: string;
+  matchId: string;
+  name: string;
+  inviteCode: string;
+  creatorId: string;
+  createdAt: string;
+  maxMembers: number;
+  memberCount: number;
+  members: SocialCircleMember[];
+  lastMessage: {
+    userName: string;
+    text: string;
+    createdAt: string;
+  } | null;
+}
+
+export interface SocialCircleMessage {
+  id: string;
+  circleId: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  text: string;
+  createdAt: string;
+}
+
+export type ActiveTab = 'live' | 'predict' | 'chat' | 'social' | 'ask' | 'scorecard' | 'admin';

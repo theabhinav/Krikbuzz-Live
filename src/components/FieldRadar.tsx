@@ -62,7 +62,7 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
         type="button"
         onClick={onOpen3D}
         aria-label="Open interactive 3D cricket stadium view"
-        className="group relative w-full max-w-[228px] aspect-square rounded-full p-[3px] bg-gradient-to-br from-[#6366F1] via-[#C7C1F2] to-[#312E81] dark:from-[#818CF8] dark:via-[#312E81] dark:to-[#1E1B4B] shadow-[0_14px_30px_-12px_rgba(67,56,202,0.34)] hover:scale-[1.02] transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+        className="group relative w-full max-w-[228px] aspect-square rounded-full p-[4px] bg-gradient-to-br from-white/90 via-indigo-200/70 to-indigo-400/60 dark:from-indigo-300/45 dark:via-indigo-500/20 dark:to-sky-400/30 shadow-[0_18px_36px_-14px_rgba(67,56,202,0.38)] backdrop-blur-md hover:scale-[1.025] transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
       >
         <div className="relative w-full h-full rounded-full overflow-hidden bg-[#1D4024]">
           <img
@@ -151,8 +151,8 @@ export const FieldRadar: React.FC<FieldRadarProps> = ({ balls, onOpen3D }) => {
             })}
           </svg>
 
-          <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-[#090B14]/90 border border-[#C7C1F2] dark:border-[#818CF8]/40 px-2.5 py-0.5 text-[10px] font-bold text-[#312E81] dark:text-[#C7D2FE] shadow-md">
-            <Box className="h-3 w-3 text-[#4F46E5] dark:text-[#818CF8]" aria-hidden="true" />
+          <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-white/85 dark:bg-[#090B14]/75 backdrop-blur-md border border-white/80 dark:border-white/20 px-3 py-1 text-[10px] font-bold text-[#312E81] dark:text-[#E0E7FF] shadow-[0_6px_18px_-4px_rgba(15,23,42,0.32)]">
+            <Box className="h-3 w-3 text-[#4F46E5] dark:text-[#A5B4FC]" aria-hidden="true" />
             3D View
           </span>
         </div>

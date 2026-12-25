@@ -26,6 +26,14 @@ import {
 } from './predictions.js';
 import { moderateChatMessage } from './moderation.js';
 import { answerMatchQuestion, getAiStatus } from './ai.js';
+import {
+  createCircle,
+  getCircleMessages,
+  isCircleMember,
+  joinCircleByCode,
+  leaveCircle,
+  listUserCircles,
+} from './circles.js';
 
 // Sliding-window in-memory rate limiter for fan chat (5 messages / 10 seconds per user)
 export class SlidingWindowRateLimiter {
@@ -268,6 +276,148 @@ export function createApp({ pubsub, simulator, wsHub }) {
       message,
       rateLimitRemaining: rate.remaining,
     });
+  });
+
+  // -----------------------------------------------------------------------
+  // Private Social Circles (Watch-party friend groups: 5–12 members)
+  // -----------------------------------------------------------------------
+  app.get('/api/matches/:id/circles', requireAuth, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    res.json({ circles: listUserCircles(db, match.id, req.user.id) });
+  });
+
+  app.post('/api/matches/:id/circles', requireAuth, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    const result = createCircle(db, {
+      matchId: match.id,
+      name: req.body?.name,
+      creatorId: req.user.id,
+    });
+    if (result.error) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.status(result.status).json({ circle: result.circle });
+  });
+
+  app.post('/api/matches/:id/circles/join', requireAuth, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    const result = joinCircleByCode(db, {
+      matchId: match.id,
+      inviteCode: req.body?.inviteCode,
+      userId: req.user.id,
+    });
+    if (result.error) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    pubsub?.publish(match.id, {
+      type: 'circle_ping',
+      matchId: match.id,
+      circleId: result.circle.id,
+    });
+    return res.status(result.status).json({
+      circle: result.circle,
+      alreadyMember: result.alreadyMember,
+    });
+  });
+
+  app.get('/api/matches/:id/circles/:circleId/messages', requireAuth, (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    if (!isCircleMember(db, req.params.circleId, req.user.id)) {
+      return res.status(403).json({ error: 'You are not a member of this circle.' });
+    }
+    res.json({
+      messages: getCircleMessages(db, req.params.circleId, req.query.limit),
+    });
+  });
+
+  app.post('/api/matches/:id/circles/:circleId/messages', requireAuth, async (req, res) => {
+    const db = getDb();
+    const match = getMatchRow(db, req.params.id);
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    if (!isCircleMember(db, req.params.circleId, req.user.id)) {
+      return res.status(403).json({ error: 'You are not a member of this circle.' });
+    }
+
+    const rateKey = `circle:${req.params.circleId}:${req.user.id}`;
+    const rate = chatLimiter.check(rateKey);
+    if (!rate.allowed) {
+      res.set('Retry-After', String(Math.ceil(rate.retryAfterMs / 1000)));
+      return res.status(429).json({
+        error: `Rate limit exceeded: max ${config.chatRateLimit.maxMessages} messages per ${config.chatRateLimit.windowMs / 1000} seconds.`,
+        retryAfterMs: rate.retryAfterMs,
+      });
+    }
+
+    const text = String(req.body?.text || '').trim();
+    const moderation = await moderateChatMessage(text);
+    if (!moderation.allowed) {
+      return res.status(422).json({
+        error: moderation.reason || 'Message blocked by AI moderation.',
+        flagged: true,
+        source: moderation.source,
+      });
+    }
+
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO social_circle_messages (id, circle_id, user_id, user_name, user_role, text, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, req.params.circleId, req.user.id, req.user.name, req.user.role, text, createdAt);
+
+    const message = {
+      id,
+      circleId: req.params.circleId,
+      userId: req.user.id,
+      userName: req.user.name,
+      userRole: req.user.role,
+      text,
+      createdAt,
+    };
+
+    // Privacy-safe realtime signal: no private message body is broadcast over public WS
+    pubsub?.publish(match.id, {
+      type: 'circle_ping',
+      matchId: match.id,
+      circleId: req.params.circleId,
+    });
+
+    return res.status(201).json({
+      message,
+      rateLimitRemaining: rate.remaining,
+    });
+  });
+
+  app.delete('/api/matches/:id/circles/:circleId/leave', requireAuth, (req, res) => {
+    const db = getDb();
+    const out = leaveCircle(db, req.params.circleId, req.user.id);
+    if (!out.left) {
+      return res.status(404).json({ error: 'Not a member of this circle.' });
+    }
+    pubsub?.publish(req.params.id, {
+      type: 'circle_ping',
+      matchId: req.params.id,
+      circleId: req.params.circleId,
+    });
+    return res.json({ left: true });
   });
 
   // -----------------------------------------------------------------------

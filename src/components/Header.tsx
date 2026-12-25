@@ -95,16 +95,16 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 kb-header">
-      <div className="mx-auto max-w-[1280px] h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-1">
+      <div className="mx-auto max-w-[1280px] h-14 sm:h-[60px] rounded-2xl kb-header-shell px-3.5 sm:px-5 flex items-center justify-between gap-3">
         {/* Left: Brand + Live Pill */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onSelectTab('live')}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none"
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none group"
           >
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#4338CA] dark:bg-[#6366F1] text-white shadow-sm">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_-4px_rgba(67,56,202,0.5)] group-hover:scale-105 transition-transform">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
                 {/* Angled Cricket Bat */}
                 <g transform="rotate(38 10.2 12.2)">
@@ -147,10 +147,10 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Center: Clean Desktop Tabs */}
+        {/* Center: Frosted SaaS Pill Navigation */}
         <nav
           aria-label="Primary sections"
-          className="hidden lg:flex items-center gap-6 h-full"
+          className="hidden lg:flex items-center gap-1 rounded-xl kb-nav-track p-1"
         >
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
@@ -160,16 +160,14 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => onSelectTab(tab.id)}
-                className={`relative h-full inline-flex items-center text-[13px] font-semibold transition cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold transition-all cursor-pointer ${
                   selected
-                    ? 'text-[var(--kb-indigo)]'
-                    : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
+                    ? 'kb-nav-pill-active'
+                    : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)] hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
                 }`}
               >
+                <span className={selected ? 'opacity-100' : 'opacity-70'}>{tab.icon}</span>
                 <span>{tab.label}</span>
-                {selected && (
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[var(--kb-indigo-bright)]" />
-                )}
               </button>
             );
           })}
@@ -180,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--kb-border)] bg-[var(--kb-surface)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)] transition cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl kb-icon-btn text-[var(--kb-text-secondary)] cursor-pointer"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
           >
@@ -190,10 +188,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSound}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
               soundEnabled
-                ? 'bg-[var(--kb-indigo-soft)] border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]'
-                : 'bg-[var(--kb-surface)] border-[var(--kb-border)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)]'
+                ? 'bg-[var(--kb-indigo-soft)] border-[var(--kb-indigo-border)] text-[var(--kb-indigo)] shadow-[inset_0_1px_0_var(--kb-specular-soft)]'
+                : 'kb-icon-btn text-[var(--kb-text-secondary)]'
             }`}
             aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
             title="Audio cues"
@@ -204,10 +202,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleNotifications}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
               notificationsEnabled
-                ? 'bg-[var(--kb-gold-soft)] border-[var(--kb-gold-fill)]/50 text-[var(--kb-gold)]'
-                : 'bg-[var(--kb-surface)] border-[var(--kb-border)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)]'
+                ? 'bg-[var(--kb-gold-soft)] border-[var(--kb-gold-fill)]/45 text-[var(--kb-gold)] shadow-[inset_0_1px_0_var(--kb-specular-soft)]'
+                : 'kb-icon-btn text-[var(--kb-text-secondary)]'
             }`}
             aria-label={notificationsEnabled ? 'Disable wicket notifications' : 'Enable wicket notifications'}
             title="Wicket push notifications"
@@ -217,8 +215,8 @@ export const Header: React.FC<HeaderProps> = ({
 
           {user ? (
             <div className="flex items-center gap-1.5 ml-0.5">
-              <div className="hidden sm:inline-flex items-center gap-2 rounded-lg bg-[var(--kb-surface)] border border-[var(--kb-border)] pl-1 pr-2.5 py-0.5 max-w-[140px]">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#4338CA] dark:bg-[#6366F1] text-[10px] font-bold text-white uppercase">
+              <div className="hidden sm:inline-flex items-center gap-2 rounded-xl kb-glass-pill pl-1 pr-2.5 py-0.5 max-w-[144px]">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-[10px] font-bold text-white uppercase shadow-sm">
                   {user.name.slice(0, 1)}
                 </span>
                 <span className="truncate text-xs font-semibold text-[var(--kb-text)]">
@@ -231,7 +229,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--kb-border)] bg-[var(--kb-surface)] text-[var(--kb-text-muted)] hover:text-[var(--kb-crimson)] hover:border-[#BE123C]/40 transition cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl kb-icon-btn text-[var(--kb-text-muted)] hover:!text-[var(--kb-crimson)] hover:!border-rose-400/40 hover:!bg-[var(--kb-crimson-soft)] cursor-pointer"
                 aria-label="Sign out"
                 title="Sign out"
               >
@@ -242,7 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="ml-0.5 inline-flex items-center rounded-lg bg-[#4338CA] hover:bg-[#3730A3] dark:bg-[#6366F1] dark:hover:bg-[#818CF8] px-3.5 py-1.5 text-xs font-semibold text-white transition shadow-sm cursor-pointer"
+              className="ml-0.5 inline-flex items-center rounded-xl kb-btn-primary px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Sign In
             </button>

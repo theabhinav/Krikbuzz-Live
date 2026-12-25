@@ -71,6 +71,7 @@ export function useMatchStream({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<ToastNotice | null>(null);
+  const [circlePing, setCirclePing] = useState<{ circleId: string; ts: number } | null>(null);
 
   const lastSeqRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
@@ -256,6 +257,12 @@ export function useMatchStream({
           if (prev.some((m) => m.id === chatMsg.id)) return prev;
           return [...prev, chatMsg].slice(-120);
         });
+        if (!fromBroadcast) channel?.postMessage(msg);
+        return;
+      }
+
+      if (msg.type === 'circle_ping' && typeof msg.circleId === 'string') {
+        setCirclePing({ circleId: msg.circleId, ts: Date.now() });
         if (!fromBroadcast) channel?.postMessage(msg);
         return;
       }
@@ -451,6 +458,7 @@ export function useMatchStream({
     pushToast,
     setLeaderboard,
     setChat,
+    circlePing,
     simulateDropAndCatchUp,
   };
 }

@@ -8,8 +8,10 @@
 
 - **Sub-Second Live Updates (`M3`)**: WebSocket fan-out verified across **100 concurrent clients** (`p50 = 30ms`, `p95 = 40ms`, `max = 41ms`, `0` missed, `0` duplicates).
 - **Zero-Loss Reconnect Replay (`M3`)**: Reconnecting clients pass `?since=<lastSeq>` and receive every missed ball in strict ascending order *before* live deliveries resume—with zero gaps and zero duplicates.
-- **Crisp Indigo Broadcast UI + Light / Dark Mode (`M7`)**: Clean modern sports-broadcast design (`#F5F4FA` daylight alabaster & `#090B14` midnight indigo) with authentic SVG flags, instant theme persistence, keyboard & screen-reader basics, and cross-tab sync via `BroadcastChannel`.
-- **Interactive 3D Stadium & Aerial Wagon Wheel**: Click the photorealistic **Wagon Wheel** to launch a lazy-loaded **Three.js WebGL 3D Stadium** with multi-tier sloped stands, crowd texture, roof canopy, live electronic scoreboard, floodlights, articulated 3D cricketer figures (animated bowler run-up & batter swing), parabolic ball trajectories, floating nameplates, and `Broadcast` / `Aerial` / `Crease` camera presets. Adapts automatically to **Light (Day Match)** and **Dark (Floodlit Night Match)** modes.
+- **Opening SaaS Landing Page & Animated Preloader**: Dark navy (`#0A0F1F`) + neon green (`#22E57A`) opening page with spinning cricket-ball preloader (`< 2.5s`, once per session, `prefers-reduced-motion`), live match ticker, phone mockup, 6 feature cards, and 3-step flow.
+- **Crisp Indigo SaaS Glass UI + Light / Dark Mode (`M7`)**: Floating frosted-glass top bar, ambient glow orbs, subtle dot-grid backdrop, authentic SVG flags, instant theme persistence, keyboard & screen-reader basics, and cross-tab sync via `BroadcastChannel`.
+- **Interactive 3D Stadium & Aerial Wagon Wheel**: Click the photorealistic **Wagon Wheel** to launch a lazy-loaded **Three.js WebGL 3D Stadium** with multi-tier sloped stands, illuminated glass press boxes, exterior steel buttress pylons, LED fascia rings, truss-legged live scoreboard, volumetric floodlight halos, articulated 3D cricketers, animated run-up & swing, pulsing landing ring, gentle auto-orbit, floating nameplates, and `Broadcast` / `Aerial` / `Crease` / `Bowler` camera presets. Adapts automatically to **Light (Day Match)** and **Dark (Floodlit Night Match)** modes.
+- **Private Social Circles (Watch Parties)**: Create or join private friend circles (5–12 members) using a 6-character invite code and chat live with friends alongside the match score — protected by member-only access (`403`), rate limiting, and AI moderation (`422`).
 - **Predictions & Live Leaderboard (`M4`)**: Predict `0-5`, `6-10`, or `11+` runs before each over begins. Locked on first delivery (`409`), unique per fan per over (`409`), auto-scored (`10` exact / `3` adjacent), live standings via WebSocket.
 - **Moderated Fan Chat (`M5`)**: Real-time match chat with a `5 msgs / 10s` sliding-window rate limiter (`429`) and layered deterministic + Gemini AI moderation (`422`).
 - **Grounded AI (`M6`, `G2`)**:
@@ -102,6 +104,9 @@ Only `hub-1` runs the ball simulator; Redis `pSubscribe('krikbuzz:match:*')` fan
 | `GET` | `/api/matches/:id/leaderboard` | Public | Live ranked prediction leaderboard |
 | `GET` | `/api/matches/:id/chat?limit=50` | Public | Recent match chat history |
 | `POST` | `/api/matches/:id/chat` | Bearer | Rate limit `5 / 10s` (`429`), AI moderation (`422`) |
+| `GET/POST` | `/api/matches/:id/circles` | Bearer | List or create private watch-party Social Circles |
+| `POST` | `/api/matches/:id/circles/join` | Bearer | Join a private circle via 6-char `inviteCode` |
+| `GET/POST` | `/api/matches/:id/circles/:circleId/messages` | Bearer | Member-only (`403`) private chat with moderation (`422`) |
 | `POST` | `/api/matches/:id/ask` | Optional | Grounded Q&A → `{ answer, grounded, refused, sources }` |
 | `POST` | `/api/matches/:id/simulate` | Admin | Inject delivery / batch / pause / reset (`401`/`403` otherwise) |
 
@@ -136,6 +141,7 @@ Latest verified results (`node scripts/full-audit.js`):
 │   ├── index.js         # Entry point (DB, PubSub, WSHub, Simulator, HTTP server)
 │   ├── app.js           # Express 5 REST API, rate limiter, static no-store serving
 │   ├── db.js            # SQLite (WAL) schema, migrations, delta ball queries
+│   ├── circles.js       # Private Social Circles (invite codes, members, messages)
 │   ├── cricket.js       # Authoritative scorecard computation (legal balls, extras, RR)
 │   ├── auth.js          # JWT + bcrypt auth, strict role enforcement
 │   ├── predictions.js   # Locking, uniqueness, auto-scoring, leaderboard

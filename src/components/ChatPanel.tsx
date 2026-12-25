@@ -85,7 +85,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           messages.map((m) => (
             <div
               key={m.id}
-              className="rounded-xl bg-[var(--kb-surface-muted)] border border-[var(--kb-border)] px-3.5 py-2.5 text-xs"
+              className="rounded-xl kb-soft-tile px-3.5 py-2.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2 mb-0.5">
                 <span className="font-bold text-[var(--kb-indigo)] flex items-center gap-1.5">
@@ -136,12 +136,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               onChange={(e) => setText(e.target.value)}
               placeholder={`Drop a reaction (${remaining} left)…`}
               maxLength={320}
-              className="flex-1 rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2 text-xs text-[var(--kb-text)] placeholder:text-[var(--kb-text-muted)] focus:border-[#4F46E5] focus:outline-none"
+              className="flex-1 rounded-xl kb-input px-3.5 py-2 text-xs placeholder:text-[var(--kb-text-muted)]"
             />
             <button
               type="submit"
               disabled={sending || !text.trim()}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4338CA] dark:bg-[#6366F1] text-white hover:bg-[#3730A3] disabled:opacity-35 transition cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl kb-btn-primary disabled:opacity-35 cursor-pointer"
               aria-label="Send message"
             >
               <Send className="h-3.5 w-3.5" />
@@ -151,7 +151,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="w-full rounded-xl bg-[#4338CA] dark:bg-[#6366F1] py-2.5 text-xs font-semibold text-white hover:bg-[#3730A3] transition cursor-pointer"
+            className="w-full rounded-xl kb-btn-primary py-2.5 text-xs font-semibold cursor-pointer"
           >
             Sign in to join the Supporters Lounge
           </button>

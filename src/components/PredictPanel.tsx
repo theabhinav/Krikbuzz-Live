@@ -117,12 +117,12 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePredict(b.value)}
-                className={`flex flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition cursor-pointer disabled:cursor-not-allowed ${
+                className={`flex flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition-all cursor-pointer disabled:cursor-not-allowed backdrop-blur-sm ${
                   selected
-                    ? 'bg-[var(--kb-indigo-soft)] border-[#4F46E5] dark:border-[#818CF8] text-[var(--kb-indigo)]'
+                    ? 'bg-[var(--kb-indigo-soft)] border-[#4F46E5] dark:border-[#818CF8] text-[var(--kb-indigo)] shadow-[inset_0_1px_0_var(--kb-specular),0_8px_18px_-10px_rgba(79,70,229,0.45)]'
                     : disabled
                       ? 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text-muted)] opacity-60'
-                      : 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text)] hover:border-[#4F46E5] hover:bg-[var(--kb-indigo-soft)]'
+                      : 'kb-soft-tile text-[var(--kb-text)] hover:-translate-y-0.5 hover:border-[#4F46E5]/55 hover:bg-[var(--kb-indigo-soft)]'
                 }`}
               >
                 <span className="font-mono-num text-sm font-bold">{b.label}</span>
@@ -143,7 +143,7 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="ml-2 rounded-lg bg-[#4338CA] dark:bg-[#6366F1] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+              className="ml-2 rounded-lg kb-btn-primary px-3 py-1 text-[11px] font-semibold cursor-pointer"
             >
               Sign In
             </button>
@@ -193,10 +193,10 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono-num text-[11px] font-bold ${
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono-num text-[11px] font-bold border ${
                         row.rank === 1
-                          ? 'bg-[var(--kb-gold-soft)] text-[var(--kb-gold)]'
-                          : 'bg-[var(--kb-surface-soft)] text-[var(--kb-text-muted)]'
+                          ? 'bg-[var(--kb-gold-soft)] border-[var(--kb-gold-fill)]/35 text-[var(--kb-gold)]'
+                          : 'bg-[var(--kb-surface-soft)] border-[var(--kb-border)] text-[var(--kb-text-muted)]'
                       }`}
                     >
                       {row.rank}

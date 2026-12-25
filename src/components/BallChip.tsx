@@ -10,7 +10,7 @@ export const BallChip: React.FC<BallChipProps> = ({ eventCode, isWicket, size = 
   const code = (eventCode || '0').toUpperCase();
 
   let styleClass =
-    'bg-[var(--kb-surface-muted)] text-[var(--kb-text-secondary)] border border-[var(--kb-border-strong)]';
+    'bg-[var(--kb-surface-soft)] text-[var(--kb-text-secondary)] border border-[var(--kb-border-strong)] backdrop-blur-sm';
 
   if (isWicket || code === 'W') {
     styleClass =
@@ -31,7 +31,7 @@ export const BallChip: React.FC<BallChipProps> = ({ eventCode, isWicket, size = 
       'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30';
   } else if (code === '0') {
     styleClass =
-      'bg-[var(--kb-surface)] text-[var(--kb-text-muted)] border border-[var(--kb-border)]';
+      'bg-[var(--kb-surface-muted)] text-[var(--kb-text-muted)] border border-[var(--kb-border)] backdrop-blur-sm';
   }
 
   const sizeClass =

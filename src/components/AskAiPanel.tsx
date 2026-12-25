@@ -136,7 +136,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
     <div className="rounded-2xl kb-card p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--kb-indigo-soft)] border border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-6px_rgba(79,70,229,0.5)]">
             <Sparkles className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <div>
@@ -168,7 +168,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask e.g. Who is the top scorer?"
-          className="flex-1 rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-xs sm:text-[13px] text-[var(--kb-text)] placeholder:text-[var(--kb-text-muted)] focus:border-[#4F46E5] focus:outline-none"
+          className="flex-1 rounded-xl kb-input px-3.5 py-2.5 text-xs sm:text-[13px] placeholder:text-[var(--kb-text-muted)]"
         />
         <button
           type="button"
@@ -176,7 +176,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
           className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
             listening
               ? 'bg-[#BE123C] border-[#BE123C] text-white animate-pulse'
-              : 'border-[var(--kb-border)] bg-[var(--kb-surface-muted)] text-[var(--kb-text-secondary)] hover:border-[#4F46E5] hover:text-[var(--kb-indigo)]'
+              : 'kb-icon-btn text-[var(--kb-text-secondary)]'
           }`}
           aria-label={listening ? 'Stop voice question' : 'Ask with voice'}
           title="Voice ask (Web Speech API)"
@@ -186,7 +186,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
         <button
           type="submit"
           disabled={loading || !question.trim()}
-          className="inline-flex h-10 px-4 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#4338CA] dark:bg-[#6366F1] text-xs font-semibold text-white hover:bg-[#3730A3] disabled:opacity-35 transition cursor-pointer"
+          className="inline-flex h-10 px-4 shrink-0 items-center justify-center gap-1.5 rounded-xl kb-btn-primary text-xs font-semibold disabled:opacity-35 cursor-pointer"
         >
           <Send className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{loading ? '…' : 'Ask'}</span>
@@ -201,7 +201,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ matchId }) => {
             key={p}
             type="button"
             onClick={() => void ask(p)}
-            className="rounded-full border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-1 text-[11px] font-medium text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)] hover:bg-[var(--kb-indigo-soft)] transition cursor-pointer"
+            className="rounded-full kb-glass-pill px-3 py-1 text-[11px] font-medium text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)] hover:text-[var(--kb-indigo)] hover:bg-[var(--kb-indigo-soft)] transition cursor-pointer"
           >
             {p}
           </button>

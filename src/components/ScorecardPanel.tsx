@@ -14,7 +14,7 @@ export const ScorecardPanel: React.FC<ScorecardPanelProps> = ({ scorecard }) => 
   return (
     <div className="space-y-4">
       {/* Innings Switcher */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl kb-nav-track p-1.5">
         {scorecard.innings.map((i) => {
           const active = selectedInn === i.innings;
           return (
@@ -22,10 +22,10 @@ export const ScorecardPanel: React.FC<ScorecardPanelProps> = ({ scorecard }) => 
               key={i.innings}
               type="button"
               onClick={() => setSelectedInn(i.innings)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer font-mono-num ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer font-mono-num ${
                 active
-                  ? 'bg-[#4338CA] dark:bg-[#6366F1] border-transparent text-white shadow-sm'
-                  : 'bg-[var(--kb-surface)] border-[var(--kb-border)] text-[var(--kb-text-secondary)] hover:border-[var(--kb-indigo-border)]'
+                  ? 'kb-btn-primary'
+                  : 'text-[var(--kb-text-secondary)] hover:bg-white/40 dark:hover:bg-white/5 hover:text-[var(--kb-text)]'
               }`}
             >
               <TeamFlag code={i.battingTeam.code} size="sm" />
@@ -73,7 +73,7 @@ export const ScorecardPanel: React.FC<ScorecardPanelProps> = ({ scorecard }) => 
                 </tr>
               ) : (
                 inn.batters.map((b) => (
-                  <tr key={b.name} className="hover:bg-[var(--kb-surface-muted)] transition-colors">
+                  <tr key={b.name} className="hover:bg-white/40 dark:hover:bg-white/[0.04] transition-colors">
                     <td className="px-5 py-3">
                       <div className={`font-semibold ${b.isOut ? 'text-[var(--kb-text-secondary)]' : 'text-[var(--kb-text)]'}`}>
                         {b.name}
@@ -130,7 +130,7 @@ export const ScorecardPanel: React.FC<ScorecardPanelProps> = ({ scorecard }) => 
                 </tr>
               ) : (
                 inn.bowlers.map((bw) => (
-                  <tr key={bw.name} className="hover:bg-[var(--kb-surface-muted)] transition-colors">
+                  <tr key={bw.name} className="hover:bg-white/40 dark:hover:bg-white/[0.04] transition-colors">
                     <td className="px-5 py-3 font-semibold text-[var(--kb-text)]">{bw.name}</td>
                     <td className="px-2.5 py-3 text-right font-mono-num text-[var(--kb-text-secondary)]">{bw.overs}</td>
                     <td className="px-2.5 py-3 text-right font-mono-num text-[var(--kb-text-muted)]">{bw.runs}</td>

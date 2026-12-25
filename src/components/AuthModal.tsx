@@ -40,7 +40,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090B14]/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060812]/55 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
@@ -65,7 +65,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--kb-surface-soft)] p-1 mb-4">
+        <div className="grid grid-cols-2 gap-1 rounded-xl kb-nav-track p-1 mb-4">
           <button
             type="button"
             onClick={() => {
@@ -74,7 +74,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
             }}
             className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               mode === 'login'
-                ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-sm'
+                ? 'kb-nav-pill-active'
                 : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
             }`}
           >
@@ -88,7 +88,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
             }}
             className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               mode === 'signup'
-                ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-sm'
+                ? 'kb-nav-pill-active'
                 : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)]'
             }`}
           >
@@ -109,7 +109,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Aarav Sharma"
-                className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
+                className="w-full rounded-xl kb-input px-3.5 py-2.5 text-sm"
               />
             </div>
           )}
@@ -125,7 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
+              className="w-full rounded-xl kb-input px-3.5 py-2.5 text-sm"
             />
           </div>
 
@@ -141,7 +141,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--kb-text)] focus:border-[#4F46E5] focus:outline-none"
+              className="w-full rounded-xl kb-input px-3.5 py-2.5 text-sm"
             />
           </div>
 
@@ -154,7 +154,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-[#4338CA] dark:bg-[#6366F1] py-2.5 text-xs font-bold text-white hover:bg-[#3730A3] disabled:opacity-50 transition cursor-pointer mt-1"
+            className="w-full rounded-xl kb-btn-primary py-2.5 text-xs font-bold disabled:opacity-50 cursor-pointer mt-1"
           >
             {busy ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>

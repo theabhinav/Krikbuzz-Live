@@ -7,6 +7,7 @@ import {
   Shield,
   Sparkles,
   Target,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -24,14 +25,41 @@ import { Scoreboard } from './components/Scoreboard';
 import { LiveFeed } from './components/LiveFeed';
 import { PredictPanel } from './components/PredictPanel';
 import { ChatPanel } from './components/ChatPanel';
+import { SocialPanel } from './components/SocialPanel';
 import { AskAiPanel } from './components/AskAiPanel';
 import { ScorecardPanel } from './components/ScorecardPanel';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
+import { LandingPage } from './components/LandingPage';
 
 const DEMO_MATCH_ID = 'demo';
 
 export const App: React.FC = () => {
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return !window.location.search.includes('view=live');
+  });
+
+  useEffect(() => {
+    const onPop = () => {
+      setShowLanding(!window.location.search.includes('view=live'));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openLiveApp = useCallback(() => {
+    setShowLanding(false);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', 'live');
+      window.history.pushState({}, '', url.toString());
+    } catch {
+      // ignore history errors
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const { theme, toggleTheme } = useTheme();
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [activeTab, setActiveTab] = useState<ActiveTab>('live');
@@ -86,6 +114,7 @@ export const App: React.FC = () => {
     clearToast,
     pushToast,
     setChat,
+    circlePing,
     simulateDropAndCatchUp,
   } = useMatchStream({
     matchId: DEMO_MATCH_ID,
@@ -130,6 +159,7 @@ export const App: React.FC = () => {
     { id: 'live', label: 'Live', icon: <Activity className="h-3.5 w-3.5" /> },
     { id: 'predict', label: 'Forecast', icon: <Target className="h-3.5 w-3.5" /> },
     { id: 'chat', label: 'Lounge', icon: <MessageSquare className="h-3.5 w-3.5" /> },
+    { id: 'social', label: 'Social', icon: <Users className="h-3.5 w-3.5" /> },
     { id: 'ask', label: 'Analyst', icon: <Sparkles className="h-3.5 w-3.5" /> },
     { id: 'scorecard', label: 'Scorecard', icon: <BarChart2 className="h-3.5 w-3.5" /> },
     ...(user?.role === 'admin'
@@ -139,14 +169,31 @@ export const App: React.FC = () => {
 
   const renderToastStyle = () => {
     if (!toast) return '';
-    if (toast.kind === 'wicket') return 'border-[#BE123C] bg-[#BE123C] text-white';
-    if (toast.kind === 'boundary') return 'border-[#4338CA] bg-[#4338CA] text-white';
-    if (toast.kind === 'prediction') return 'border-[#10B981]/50 bg-[var(--kb-surface)] text-[var(--kb-emerald)]';
-    return 'border-[var(--kb-border-strong)] bg-[var(--kb-surface)] text-[var(--kb-text)]';
+    if (toast.kind === 'wicket') {
+      return 'border-rose-400/50 bg-[#BE123C]/90 text-white shadow-[0_14px_34px_-10px_rgba(190,18,60,0.55)]';
+    }
+    if (toast.kind === 'boundary') {
+      return 'border-indigo-300/45 bg-[#4338CA]/90 text-white shadow-[0_14px_34px_-10px_rgba(67,56,202,0.55)]';
+    }
+    if (toast.kind === 'prediction') {
+      return 'border-emerald-400/40 bg-[var(--kb-glass)] text-[var(--kb-emerald)] shadow-[0_14px_34px_-12px_rgba(16,185,129,0.28)]';
+    }
+    return 'border-[var(--kb-border-strong)] bg-[var(--kb-glass)] text-[var(--kb-text)]';
   };
 
+  if (showLanding) {
+    return <LandingPage onOpenLiveApp={openLiveApp} />;
+  }
+
   return (
-    <div className="min-h-screen kb-bg text-[var(--kb-text)] flex flex-col">
+    <div className="min-h-screen kb-bg text-[var(--kb-text)] flex flex-col overflow-x-clip">
+      {/* Subtle Ambient SaaS Glow Orbs (behind frosted glass surfaces) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+        <div className="animate-orb absolute -top-28 -left-24 h-[420px] w-[420px] rounded-full bg-indigo-500/20 dark:bg-indigo-500/22 blur-[110px]" />
+        <div className="animate-orb-slow absolute top-16 -right-24 h-[380px] w-[380px] rounded-full bg-sky-400/18 dark:bg-sky-500/14 blur-[110px]" />
+        <div className="animate-orb absolute bottom-0 left-1/3 h-[340px] w-[440px] rounded-full bg-violet-400/15 dark:bg-violet-500/14 blur-[120px]" />
+      </div>
+
       <Header
         viewerCount={viewerCount}
         connection={connection}
@@ -181,10 +228,10 @@ export const App: React.FC = () => {
         <div
           role="status"
           aria-live="assertive"
-          className="fixed top-20 right-4 sm:right-6 z-50 w-[calc(100%-32px)] max-w-sm"
+          className="fixed bottom-24 lg:bottom-6 right-4 sm:right-6 z-50 w-[calc(100%-32px)] max-w-sm"
         >
           <div
-            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 shadow-xl animate-ball-pop ${renderToastStyle()}`}
+            className={`flex items-start justify-between gap-3 rounded-2xl border backdrop-blur-xl px-4 py-3 shadow-2xl animate-toast-in ${renderToastStyle()}`}
           >
             <div className="min-w-0">
               <div className="text-xs font-bold leading-snug">{toast.title}</div>
@@ -193,7 +240,7 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={clearToast}
-              className="rounded-md p-1 hover:bg-black/10 cursor-pointer shrink-0"
+              className="rounded-lg p-1 hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />
@@ -202,7 +249,7 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10">
+      <main className="relative z-10 mx-auto w-full max-w-[1280px] flex-1 px-4 sm:px-6 lg:px-8 py-4 sm:py-5 pb-24 lg:pb-10">
         {loading && !scorecard ? (
           <div className="space-y-5 animate-pulse" aria-busy="true" aria-label="Loading match centre">
             <div className="h-72 rounded-2xl kb-card" />
@@ -252,6 +299,16 @@ export const App: React.FC = () => {
                         prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
                       )
                     }
+                  />
+                )}
+                {activeTab === 'social' && (
+                  <SocialPanel
+                    matchId={DEMO_MATCH_ID}
+                    scorecard={scorecard}
+                    user={user}
+                    circlePing={circlePing}
+                    onOpenAuth={() => setAuthOpen(true)}
+                    onNotify={(title, body) => pushToast({ kind: 'info', title, body })}
                   />
                 )}
                 {activeTab === 'ask' && <AskAiPanel matchId={DEMO_MATCH_ID} />}

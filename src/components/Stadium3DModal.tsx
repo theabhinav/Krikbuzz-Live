@@ -14,7 +14,7 @@ interface Stadium3DModalProps {
   theme?: ThemeMode;
 }
 
-type CameraPreset = 'broadcast' | 'aerial' | 'crease';
+type CameraPreset = 'broadcast' | 'aerial' | 'crease' | 'bowler';
 
 interface ProjectedLabel {
   id: string;
@@ -104,6 +104,7 @@ const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; targ
   broadcast: { pos: [28, 25, 48], target: [0, 2, 1] },
   aerial: { pos: [0, 74, 6], target: [0, 0, 0] },
   crease: { pos: [-3.8, 4.6, -21], target: [0, 2.2, 11] },
+  bowler: { pos: [-1.4, 5.2, 26], target: [0.3, 1.8, -8] },
 };
 
 // Procedural texture: tiered stadium seating with realistic crowd flecks & aisles
@@ -415,12 +416,16 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [preset, setPreset] = useState<CameraPreset>('broadcast');
   const [showTrail, setShowTrail] = useState(true);
+  const [autoOrbit, setAutoOrbit] = useState(true);
   const [replayKey, setReplayKey] = useState(0);
   const [labels, setLabels] = useState<ProjectedLabel[]>([]);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const cameraGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const autoOrbitRef = useRef(true);
+  autoOrbitRef.current = autoOrbit;
   const shotGroupRef = useRef<THREE.Group | null>(null);
+  const landingRingRef = useRef<THREE.Mesh | null>(null);
   const ballMeshRef = useRef<THREE.Mesh | null>(null);
   const strikerRigRef = useRef<CricketerRig | null>(null);
   const bowlerRigRef = useRef<CricketerRig | null>(null);
@@ -523,6 +528,22 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       );
       marker.position.set(end.x, Math.max(0.4, end.y), end.z);
       group.add(marker);
+
+      if (isLatest) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 1.85, 32),
+          new THREE.MeshBasicMaterial({
+            color: getArcColor(b),
+            transparent: true,
+            opacity: 0.78,
+            side: THREE.DoubleSide,
+          })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(end.x, 0.25, end.z);
+        group.add(ring);
+        landingRingRef.current = ring;
+      }
     });
 
     if (active) {
@@ -591,6 +612,8 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
     controls.target.set(...CAMERA_PRESETS.broadcast.target);
     controls.addEventListener('start', () => {
       cameraGoalRef.current = null;
+      autoOrbitRef.current = false;
+      setAutoOrbit(false);
     });
 
     // Dynamic Daylight vs Stadium Floodlight Night atmosphere
@@ -678,13 +701,61 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
     );
     scene.add(lowerTier);
 
-    // Mid executive concrete fascia / hospitality ribbon
+    // Mid executive concrete fascia / hospitality ribbon + glowing press boxes
     const fascia = new THREE.Mesh(
       new THREE.CylinderGeometry(GROUND_RADIUS + 9.9, GROUND_RADIUS + 9.9, 1.8, 80, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xe6dfd0, side: THREE.DoubleSide, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({
+        color: isDark ? 0x1e293b : 0xe6dfd0,
+        side: THREE.DoubleSide,
+        roughness: 0.55,
+      })
     );
     fascia.position.y = 8.4;
     scene.add(fascia);
+
+    // 3D Glass Hospitality / Press Box Windows around the mid-tier
+    const boxGlassMat = new THREE.MeshStandardMaterial({
+      color: isDark ? 0xfbbf24 : 0x60a5fa,
+      emissive: isDark ? 0xf59e0b : 0x93c5fd,
+      emissiveIntensity: isDark ? 0.65 : 0.18,
+      metalness: 0.7,
+      roughness: 0.15,
+      transparent: true,
+      opacity: isDark ? 0.85 : 0.6,
+    });
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      if (Math.cos(a) < -0.94) continue; // keep gap behind sight-screen
+      const win = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.15, 0.35), boxGlassMat);
+      win.position.set(
+        Math.sin(a) * (GROUND_RADIUS + 9.75),
+        8.45,
+        Math.cos(a) * (GROUND_RADIUS + 9.75)
+      );
+      win.rotation.y = a;
+      scene.add(win);
+    }
+
+    // Glowing LED Stadium Fascia Ring (adds depth & modern broadcast polish)
+    const ledRing = new THREE.Mesh(
+      new THREE.TorusGeometry(GROUND_RADIUS + 9.65, 0.18, 8, 96),
+      new THREE.MeshBasicMaterial({
+        color: isDark ? 0x818cf8 : 0x4338ca,
+      })
+    );
+    ledRing.rotation.x = Math.PI / 2;
+    ledRing.position.y = 7.45;
+    scene.add(ledRing);
+
+    const upperLedRing = new THREE.Mesh(
+      new THREE.TorusGeometry(GROUND_RADIUS + 18.9, 0.22, 8, 96),
+      new THREE.MeshBasicMaterial({
+        color: isDark ? 0x34d399 : 0x6366f1,
+      })
+    );
+    upperLedRing.rotation.x = Math.PI / 2;
+    upperLedRing.position.y = 16.5;
+    scene.add(upperLedRing);
 
     // Upper Grandstand tier
     const upperPts = [
@@ -717,11 +788,15 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
     canopy.castShadow = true;
     scene.add(canopy);
 
-    // Structural Roof Ribs
-    const ribMat = new THREE.MeshStandardMaterial({ color: 0x163d30, roughness: 0.55, metalness: 0.3 });
+    // Structural Roof Ribs + Exterior Steel Buttress Columns (3D silhouette depth)
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: isDark ? 0x334155 : 0x163d30,
+      roughness: 0.45,
+      metalness: 0.45,
+    });
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 15.5), ribMat);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.48, 2.2, 15.8), ribMat);
       rib.position.set(
         Math.sin(a) * (GROUND_RADIUS + 12.6),
         17.3,
@@ -729,6 +804,15 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       );
       rib.rotation.y = a;
       scene.add(rib);
+
+      // Sloped exterior structural steel column anchoring roof canopy to ground apron
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 19.6, 8), ribMat);
+      pylon.position.set(
+        Math.sin(a) * (GROUND_RADIUS + 20.4),
+        9.4,
+        Math.cos(a) * (GROUND_RADIUS + 20.4)
+      );
+      scene.add(pylon);
     }
 
     // 4. Giant Live Electronic Scoreboard Stand
@@ -742,11 +826,18 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
     scoreCanvasRef.current = { canvas: scoreCanvas, ctx: scoreCtx, tex: scoreTex };
 
     const sbFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(20, 10, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0x163d30, roughness: 0.6 })
+      new THREE.BoxGeometry(20.6, 10.6, 1.5),
+      new THREE.MeshStandardMaterial({ color: isDark ? 0x1e293b : 0x163d30, roughness: 0.5, metalness: 0.35 })
     );
     sbFrame.position.set(0, 15.5, -(GROUND_RADIUS + 6));
     scene.add(sbFrame);
+
+    // Steel truss legs grounding the giant scoreboard
+    for (const sx of [-7.5, 7.5]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.68, 16, 8), ribMat);
+      leg.position.set(sx, 7.8, -(GROUND_RADIUS + 6.4));
+      scene.add(leg);
+    }
 
     const sbScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(18.6, 8.8),
@@ -777,10 +868,23 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
       pole.position.set(Math.sin(a) * r, 17, Math.cos(a) * r);
       scene.add(pole);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.1, 0.85), lampMat);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.3, 0.9), lampMat);
       head.position.set(Math.sin(a) * r, 34.5, Math.cos(a) * r);
       head.lookAt(0, 0, 0);
       scene.add(head);
+
+      // Soft volumetric halo glow on floodlight head (especially striking at night)
+      const haloGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(isDark ? 6.4 : 4.2, 16, 16),
+        new THREE.MeshBasicMaterial({
+          color: isDark ? 0xfef3c7 : 0xffffff,
+          transparent: true,
+          opacity: isDark ? 0.16 : 0.08,
+          depthWrite: false,
+        })
+      );
+      haloGlow.position.set(Math.sin(a) * (r - 1), 34.2, Math.cos(a) * (r - 1));
+      scene.add(haloGlow);
     }
 
     // 7. 22-Yard Clay Pitch + Stumps & Bails
@@ -952,7 +1056,15 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
         }
       }
 
+      controls.autoRotate = autoOrbitRef.current && !cameraGoalRef.current;
+      controls.autoRotateSpeed = 0.55;
       controls.update();
+
+      // Pulse landing target ring on the ground
+      if (landingRingRef.current) {
+        const pulse = 1 + Math.sin(performance.now() * 0.0055) * 0.16;
+        landingRingRef.current.scale.set(pulse, pulse, 1);
+      }
 
       // Synchronized bowler run-up, batter swing, and leather ball flight (4.4s loop)
       const st = animStateRef.current;
@@ -1168,12 +1280,26 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
               {showTrail ? 'Last 10' : 'Last Ball'}
             </button>
 
+            <button
+              type="button"
+              onClick={() => setAutoOrbit((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                autoOrbit
+                  ? 'bg-[var(--kb-indigo-soft)] border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]'
+                  : 'bg-[var(--kb-surface-muted)] border-[var(--kb-border)] text-[var(--kb-text-secondary)]'
+              }`}
+              title="Toggle gentle 3D camera orbit"
+            >
+              {autoOrbit ? 'Orbit On' : 'Orbit Off'}
+            </button>
+
             <div className="inline-flex items-center rounded-full border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] p-0.5">
               {(
                 [
                   { id: 'broadcast', label: 'Broadcast' },
                   { id: 'aerial', label: 'Aerial' },
                   { id: 'crease', label: 'Crease' },
+                  { id: 'bowler', label: 'Bowler' },
                 ] as const
               ).map((p) => (
                 <button

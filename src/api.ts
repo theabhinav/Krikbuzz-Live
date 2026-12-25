@@ -8,6 +8,8 @@ import type {
   MatchSummary,
   PredictionRecord,
   Scorecard,
+  SocialCircle,
+  SocialCircleMessage,
   User,
 } from './types';
 
@@ -178,6 +180,40 @@ export const api = {
     request<{ ball?: BallEvent; balls?: BallEvent[]; scorecard?: Scorecard; paused?: boolean; reset?: boolean }>(
       `/api/matches/${encodeURIComponent(matchId)}/simulate`,
       { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  getCircles: (matchId: string) =>
+    request<{ circles: SocialCircle[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles`
+    ),
+
+  createCircle: (matchId: string, name: string) =>
+    request<{ circle: SocialCircle }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles`,
+      { method: 'POST', body: JSON.stringify({ name }) }
+    ),
+
+  joinCircle: (matchId: string, inviteCode: string) =>
+    request<{ circle: SocialCircle; alreadyMember?: boolean }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles/join`,
+      { method: 'POST', body: JSON.stringify({ inviteCode }) }
+    ),
+
+  getCircleMessages: (matchId: string, circleId: string, limit = 60) =>
+    request<{ messages: SocialCircleMessage[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles/${encodeURIComponent(circleId)}/messages?limit=${limit}`
+    ),
+
+  postCircleMessage: (matchId: string, circleId: string, text: string) =>
+    request<{ message: SocialCircleMessage; rateLimitRemaining: number }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles/${encodeURIComponent(circleId)}/messages`,
+      { method: 'POST', body: JSON.stringify({ text }) }
+    ),
+
+  leaveCircle: (matchId: string, circleId: string) =>
+    request<{ left: boolean }>(
+      `/api/matches/${encodeURIComponent(matchId)}/circles/${encodeURIComponent(circleId)}/leave`,
+      { method: 'DELETE' }
     ),
 };
 

@@ -15,8 +15,8 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
     <div className="space-y-4">
       {/* AI Match Pulse Card */}
       {latestBall && (
-        <div className="rounded-2xl kb-card p-4 sm:p-5 flex items-start gap-3.5">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--kb-indigo-soft)] border border-[var(--kb-indigo-border)] text-[var(--kb-indigo)]">
+        <div className="rounded-2xl kb-card-pulse p-4 sm:p-5 flex items-start gap-3.5">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-6px_rgba(79,70,229,0.5)]">
             <Sparkles className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
@@ -99,8 +99,8 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
               return (
                 <li
                   key={ball.seq}
-                  className={`flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-[var(--kb-surface-muted)] ${
-                    idx === 0 ? 'animate-ball-pop bg-[var(--kb-surface-muted)]/70' : ''
+                  className={`flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-white/40 dark:hover:bg-white/[0.04] ${
+                    idx === 0 ? 'animate-ball-pop bg-[var(--kb-indigo-soft)]/35' : ''
                   }`}
                 >
                   <div className="flex flex-col items-center gap-1.5 pt-0.5 shrink-0 w-10">
