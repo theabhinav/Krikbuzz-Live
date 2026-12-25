@@ -33,13 +33,13 @@ export const LandingPreloader: React.FC<LandingPreloaderProps> = ({
     }
 
     const start = performance.now();
-    const fillMs = 1280;
+    const fillMs = 2400;
     let rafId = 0;
 
     const tick = (now: number) => {
       const elapsed = Math.max(0, now - start);
       const t = Math.min(1, elapsed / fillMs);
-      const eased = 1 - Math.pow(1 - t, 3);
+      const eased = 1 - Math.pow(1 - t, 2.2);
       setProgress(Math.min(100, Math.max(0, Math.round(eased * 100))));
       if (t < 1) {
         rafId = window.requestAnimationFrame(tick);
@@ -51,11 +51,11 @@ export const LandingPreloader: React.FC<LandingPreloaderProps> = ({
       setProgress(100);
       setExiting(true);
       onExitStartRef.current();
-    }, 1420);
+    }, 2650);
 
     const doneTimer = window.setTimeout(() => {
       onCompleteRef.current();
-    }, 1860);
+    }, 3150);
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -75,7 +75,7 @@ export const LandingPreloader: React.FC<LandingPreloaderProps> = ({
       }}
       initial={{ opacity: 1 }}
       animate={{ opacity: exiting ? 0 : 1 }}
-      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Subtle White-Mode SaaS Radial Aura & Hairline Grid */}
       <div
