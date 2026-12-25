@@ -18,13 +18,14 @@
       rel="stylesheet"
     />
     <script>
-      // Prevent light/dark flash on initial load
+      // Default to Light mode; only apply dark if user explicitly chose it
       (function () {
         try {
           var saved = localStorage.getItem('krikbuzz_theme');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved === 'dark' || (!saved && prefersDark)) {
+          if (saved === 'dark') {
             document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
           }
         } catch (e) {}
       })();
