@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Eye, Layers, RotateCcw, X } from 'lucide-react';
@@ -1181,9 +1182,9 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2219]/72 backdrop-blur-md p-2 sm:p-5"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0B2219]/72 backdrop-blur-sm p-2 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="3D Interactive Cricket Stadium"
@@ -1338,7 +1339,8 @@ export const Stadium3DModal: React.FC<Stadium3DModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

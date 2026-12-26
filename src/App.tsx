@@ -239,11 +239,15 @@ export const App: React.FC = () => {
           onComplete={handlePreloaderDone}
         />
       )}
-      {/* Subtle Ambient SaaS Glow Orbs (behind frosted glass surfaces) */}
+      {/* Subtle Static Ambient SaaS Glows (zero continuous GPU blur recompositing) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        <div className="animate-orb absolute -top-28 -left-24 h-[420px] w-[420px] rounded-full bg-indigo-500/20 dark:bg-indigo-500/22 blur-[110px]" />
-        <div className="animate-orb-slow absolute top-16 -right-24 h-[380px] w-[380px] rounded-full bg-sky-400/18 dark:bg-sky-500/14 blur-[110px]" />
-        <div className="animate-orb absolute bottom-0 left-1/3 h-[340px] w-[440px] rounded-full bg-violet-400/15 dark:bg-violet-500/14 blur-[120px]" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(520px 420px at 8% 0%, rgba(99, 102, 241, 0.14), transparent 70%), radial-gradient(460px 380px at 94% 12%, rgba(56, 189, 248, 0.11), transparent 70%), radial-gradient(500px 340px at 50% 100%, rgba(167, 139, 250, 0.10), transparent 72%)',
+          }}
+        />
       </div>
 
       <Header

@@ -43,7 +43,7 @@
   - Automatic innings summary with 3 factual highlights at innings end.
 - **Scaling & Bonus (`G1`, PWA, Push, Voice)**:
   - **Live Upstash Redis Pub/Sub (`G1`)**: Verified cross-instance fan-out (`hub-1` → Upstash Redis TLS → `hub-2` WS) in **`114ms`**, with automatic local fallback on transient Redis blips and redacted connection logs.
-  - Offline PWA scorecard (`public/sw.js` `krikbuzz-live-v17`, network-first navigation/API), wicket push notifications + sound cues, and Voice *"Ask the match"* (Web Speech API).
+  - Offline PWA scorecard (`public/sw.js` `krikbuzz-live-v19`, network-first navigation/API), wicket push notifications + sound cues, and Voice *"Ask the match"* (Web Speech API).
 - **Accurate Viewer Counting & Tab Hygiene**:
   - Shared `clientId` (`localStorage`) counts unique viewers separately from raw sockets (`totalUniqueViewers` vs `totalConnections`).
   - Per-mount in-memory `tabId` ensures duplicated browser tabs never evict each other's socket.
@@ -59,7 +59,7 @@
 | **Backend** | Node.js `>=22.5` (v24/v26 compatible), Express 5, `ws` (native WebSockets), JWT (`HS256` pinned) + `bcryptjs` |
 | **Database** | SQLite (WAL mode via built-in `node:sqlite`) — persistent `/data/krikbuzz.db` volume on Railway |
 | **Pub/Sub Scaling** | Redis Pub/Sub (`redis` v5, Upstash TLS verified) with crash-safe local `EventEmitter` fallback |
-| **AI** | Google AI Studio (`@google/genai`, `gemini-2.5-flash`) + deterministic grounded fallback |
+| **AI** | Google AI Studio (`@google/genai`, `gemini-3.5-flash-lite`) + deterministic grounded fallback |
 | **Hosting** | Vercel (static Vite frontend) + Railway (always-on API, WS hub, simulator, persistent volume) |
 | **Testing** | Node built-in test runner (`node:test`) + 100-client stress & full contract audit script |
 
@@ -106,7 +106,7 @@ Open **http://localhost:4000** — the always-live `demo` match (`IND` vs `AUS`)
 | `SIMULATOR_ENABLED` | Enable on **one** hub instance only when scaling horizontally | `true` |
 | `SIMULATOR_INTERVAL_MS` | Delivery cadence in milliseconds (`>= 800`) | `2600` |
 | `GEMINI_API_KEY` | Google AI Studio key (optional — falls back to deterministic grounded engine) | — |
-| `GEMINI_MODEL` | Gemini model ID | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Gemini model ID | `gemini-3.5-flash-lite` |
 | `REDIS_URL` | Optional Upstash / Redis TLS URL (`rediss://...`) for G1 multi-instance Pub/Sub | — |
 
 ### Frontend (Vercel — Split Deployment)
@@ -186,10 +186,12 @@ Latest verified results:
   - **Tab dedupe**: 5 tabs in same browser = **`1` unique viewer**.
   - **Final leaked sockets**: `0`.
 - **Live G1 Redis 2-Instance Proof**: `hub-1` → Upstash Redis TLS → `hub-2` WS in **`114ms`**.
-- **Live Production Verification (`0bee200`)**:
-  - Railway `/api/health`: `200 OK` (Redis connected, Gemini configured, security headers present).
+- **Live Production Verification**:
+  - Railway `/api/health`: `200 OK` (Redis connected, `gemini-3.5-flash-lite` live, security headers present).
+  - Live `/ask` response: `mode: "gemini"`, `grounded: true`.
+  - Live 20-client Railway WS fan-out: `20/20` delivered, `0` dupes, `426ms` arrival spread.
   - Railway post-reset WS recovery (`?since=9999`): `matchReset: true`, replayed `228` balls cleanly from `0`, then streamed live `seq=229`.
-  - Vercel → Railway end-to-end browser check: `LIVE` score ticking (`IND 133/4 → 138/4 → 139/4`), `0` console errors, `0` network errors.
+  - Vercel → Railway end-to-end 7-tab + 3D + reconnect browser QA: `0` console/WebGL errors, `0` failed HTTP requests, `0` horizontal overflow.
 
 ---
 
@@ -237,7 +239,7 @@ Latest verified results:
 ├── public/
 │   ├── images/cricket-field.jpg # Aerial cricket ground texture
 │   ├── icons/icon.svg           # PWA app icon
-│   ├── sw.js                    # Network-first PWA service worker (krikbuzz-live-v17)
+│   ├── sw.js                    # Network-first PWA service worker (krikbuzz-live-v19)
 │   └── manifest.webmanifest
 ├── tests/contract.test.js
 ├── scripts/

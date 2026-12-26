@@ -73,6 +73,7 @@ export function useMatchStream({
   const lastSeqRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
   const attemptsRef = useRef<number>(0);
   const mountedRef = useRef<boolean>(true);
   const onWicketRef = useRef(onWicket);
@@ -96,10 +97,14 @@ export function useMatchStream({
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Trigger brief flash animation on hero scoreboard
+  // Trigger brief flash animation on hero scoreboard (clears prior timer cleanly)
   const triggerFlash = useCallback((kind: 'score' | 'wicket' | 'boundary') => {
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
     setLastFlash(kind);
-    window.setTimeout(() => setLastFlash('none'), 850);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setLastFlash('none');
+    }, 850);
   }, []);
 
   // Load initial REST state (chat + offline-cached match fallback)
@@ -458,6 +463,7 @@ export function useMatchStream({
       window.removeEventListener('pagehide', handlePageHide);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
       const current = wsRef.current;
       wsRef.current = null;
       current?.close();

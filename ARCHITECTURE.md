@@ -13,14 +13,14 @@ flowchart LR
     UI["Landing Page + SaaS Glass Match Centre"]
     Radar["Aerial Wagon Wheel"]
     S3D["Lazy Three.js 3D Stadium v3"]
-    SW["Service Worker (sw.js v17) + Offline Scorecard"]
+    SW["Service Worker (sw.js v19) + Offline Scorecard"]
     WSClient["useMatchStream (clientId, in-memory tabId, ?since=seq)"]
     BC["BroadcastChannel Cross-Tab Sync"]
   end
 
   subgraph Edge["External Managed Services"]
     Redis["Upstash Redis Pub/Sub (TLS rediss://)"]
-    Gemini["Google AI Studio (gemini-2.5-flash)"]
+    Gemini["Google AI Studio (gemini-3.5-flash-lite)"]
   end
 
   subgraph Server["Railway Always-On Node.js (krikbuzz-api-production-52d051a8.up.railway.app)"]
@@ -211,7 +211,7 @@ Because the `demo` match loops forever, a disconnected tab can wake up holding a
   - Landing page (`LandingPage.tsx`): Fixed frosted navbar, hero + phone mockup, ticker strip, 6 feature cards, 3 steps, Download CTA, footer.
 - **PWA & Cache Hygiene (`server/app.js`, `public/sw.js`)**:
   - `index.html` and `/sw.js` served with `Cache-Control: no-store`.
-  - Service worker (`krikbuzz-live-v17`) uses network-first HTML/API with offline scorecard caching in `localStorage`.
+  - Service worker (`krikbuzz-live-v19`) uses network-first HTML/API with offline scorecard caching in `localStorage`.
 - **Vite Code Splitting (`vite.config.ts`)**:
   - `manualChunks` separates `react-vendor`, `motion`, and `icons`.
   - `Stadium3DModal` is loaded via `React.lazy` (`613.23 kB` / `154.33 kB` gzip).
@@ -246,5 +246,6 @@ What breaks first at 100k concurrent fans, and how each layer evolves:
 | **Tab dedupe (5 tabs, same browser)** | `totalConnections=5`, `totalUniqueViewers=1` |
 | **G1 Redis 2-instance proof** | `hub-1` → Upstash Redis TLS → `hub-2` WS in `114ms` |
 | **Live post-reset WS recovery (Railway)** | `?since=9999` → `matchReset: true`, replayed `228` balls from `0`, then streamed live `seq=229` |
-| **Live browser check (Vercel → Railway)** | `LIVE` progression (`IND 133/4 → 138/4 → 139/4`), `0` console errors, `0` network errors |
+| **Live browser QA (Vercel → Railway)** | All 7 tabs, live reconnect replay & 3D Stadium (`createPortal`), `0` console/WebGL errors, `0` failed HTTP requests |
+| **Live 20-client Railway WS fan-out** | `20/20` delivered, `0` dupes, `426ms` total spread |
 | **Dependency security audit** | `npm audit --omit=dev` → `0 vulnerabilities` |
