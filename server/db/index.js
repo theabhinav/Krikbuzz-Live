@@ -192,8 +192,9 @@ function seedDefaults(db) {
   const now = new Date().toISOString();
 
   // Seed admin user (never accessible via public signup role elevation)
+  // If ADMIN_PASSWORD is explicitly configured in env and differs from stored hash, sync it on startup.
   const existingAdmin = db
-    .prepare('SELECT id FROM users WHERE email = ?')
+    .prepare('SELECT id, password_hash, role FROM users WHERE email = ?')
     .get(config.adminEmail);
   if (!existingAdmin) {
     const hash = bcrypt.hashSync(config.adminPassword, 10);
@@ -201,6 +202,17 @@ function seedDefaults(db) {
       `INSERT INTO users (id, email, name, password_hash, role, created_at)
        VALUES (?, ?, ?, ?, 'admin', ?)`
     ).run(crypto.randomUUID(), config.adminEmail, config.adminName, hash, now);
+  } else if (
+    process.env.ADMIN_PASSWORD &&
+    (!bcrypt.compareSync(config.adminPassword, existingAdmin.password_hash) ||
+      existingAdmin.role !== 'admin')
+  ) {
+    const hash = bcrypt.hashSync(config.adminPassword, 10);
+    db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(
+      hash,
+      'admin',
+      existingAdmin.id
+    );
   }
 
   // Seed a demo match with id "demo" (required by contract)
