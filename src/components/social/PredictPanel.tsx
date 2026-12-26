@@ -99,6 +99,12 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
     }
   };
 
+  const topTen = leaderboard.slice(0, 10);
+  const myEntryOutsideTopTen =
+    user && !topTen.some((r) => r.userId === user.id)
+      ? leaderboard.find((r) => r.userId === user.id) || null
+      : null;
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl kb-card p-5">
@@ -198,17 +204,17 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
             Clubhouse Standings
           </h3>
           <span className="text-[11px] font-semibold text-[var(--kb-indigo)]">
-            Top Predictors
+            Top 10 Predictors
           </span>
         </div>
 
-        {leaderboard.length === 0 ? (
+        {topTen.length === 0 ? (
           <div className="px-5 py-8 text-center text-xs text-[var(--kb-text-muted)]">
-            No predictions scored yet — call Over {target.over}!
+            No predictions yet — call Over {target.over}!
           </div>
         ) : (
           <ul className="divide-y divide-[var(--kb-border)]">
-            {leaderboard.map((row) => {
+            {topTen.map((row) => {
               const isMe = user?.id === row.userId;
               return (
                 <li
@@ -250,6 +256,32 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
                 </li>
               );
             })}
+            {myEntryOutsideTopTen && (
+              <li className="flex items-center justify-between px-5 py-2.5 text-xs bg-[var(--kb-indigo-soft)]/70 border-t-2 border-[var(--kb-indigo-border)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono-num text-[11px] font-bold border bg-[var(--kb-surface-soft)] border-[var(--kb-border)] text-[var(--kb-indigo)]">
+                    {myEntryOutsideTopTen.rank}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--kb-text)] truncate">
+                      {myEntryOutsideTopTen.name}
+                      <span className="ml-1.5 text-[10px] font-semibold text-[var(--kb-indigo)]">
+                        (You)
+                      </span>
+                    </div>
+                    <div className="font-mono-num text-[10px] text-[var(--kb-text-muted)]">
+                      {myEntryOutsideTopTen.exactHits} exact • {myEntryOutsideTopTen.closeHits} adjacent
+                    </div>
+                  </div>
+                </div>
+                <div className="font-mono-num text-xs font-bold text-[var(--kb-text)]">
+                  {myEntryOutsideTopTen.points}
+                  <span className="ml-0.5 font-sans font-medium text-[var(--kb-text-muted)]">
+                    pts
+                  </span>
+                </div>
+              </li>
+            )}
           </ul>
         )}
       </div>

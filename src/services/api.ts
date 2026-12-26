@@ -36,7 +36,11 @@ export function getWsBaseUrl(): string {
 
 export function getStoredToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    const tabToken = sessionStorage.getItem(TOKEN_KEY);
+    if (tabToken) return tabToken;
+    const saved = localStorage.getItem(TOKEN_KEY);
+    if (saved) sessionStorage.setItem(TOKEN_KEY, saved);
+    return saved;
   } catch {
     return null;
   }
@@ -44,8 +48,14 @@ export function getStoredToken(): string | null {
 
 export function getStoredUser(): User | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as User) : null;
+    const tabRaw = sessionStorage.getItem(USER_KEY);
+    if (tabRaw) return JSON.parse(tabRaw) as User;
+    const savedRaw = localStorage.getItem(USER_KEY);
+    if (savedRaw) {
+      sessionStorage.setItem(USER_KEY, savedRaw);
+      return JSON.parse(savedRaw) as User;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -53,6 +63,10 @@ export function getStoredUser(): User | null {
 
 export function storeAuth(token: string, user: User): void {
   try {
+    // Isolate active session per browser tab so two tabs logged into different
+    // accounts in the same browser never overwrite each other's Bearer token.
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
   } catch {
@@ -62,8 +76,13 @@ export function storeAuth(token: string, user: User): void {
 
 export function clearAuth(): void {
   try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    const tabToken = sessionStorage.getItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    if (!tabToken || localStorage.getItem(TOKEN_KEY) === tabToken) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+    }
   } catch {
     // ignore
   }
