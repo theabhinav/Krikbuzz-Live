@@ -59,8 +59,8 @@ export const Header: React.FC<HeaderProps> = ({
   const renderLivePill = () => {
     if (connection === 'live') {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-surface-soft)] border border-[var(--kb-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kb-text-secondary)]">
-          <span className="relative flex h-2 w-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--kb-surface-soft)] border border-[var(--kb-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kb-text-secondary)] whitespace-nowrap shrink-0">
+          <span className="relative flex h-2 w-2 shrink-0">
             <span className="absolute inline-flex h-full w-full rounded-full bg-[#4F46E5] dark:bg-[#818CF8] opacity-65 animate-ping" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4F46E5] dark:bg-[#818CF8]" />
           </span>
@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-40 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-1">
       <div className="mx-auto max-w-[1280px] h-14 sm:h-[60px] rounded-2xl kb-header-shell px-3.5 sm:px-5 flex items-center justify-between gap-3">
         {/* Left: Brand + Live Pill */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => onSelectTab('live')}
@@ -142,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onSimulateReconnect}
-            className="hidden sm:inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+            className="hidden sm:inline-flex shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             title={`${viewerCount} unique viewer${viewerCount === 1 ? '' : 's'}${socketCount && socketCount > viewerCount ? ` • ${socketCount} open tabs` : ''} • Click to test reconnect replay • Node ${instanceId}${replayedCount > 0 ? ` • Replayed ${replayedCount}` : ''}`}
             aria-label={`Connection status ${connection}. Click to test reconnect replay.`}
           >
@@ -150,10 +150,10 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Center: Frosted SaaS Pill Navigation */}
+        {/* Center: Frosted SaaS Sliding Pill Navigation (scrolls smoothly when 8th Admin tab is visible) */}
         <nav
           aria-label="Primary sections"
-          className="hidden lg:flex items-center gap-0.5 rounded-xl kb-nav-track p-1"
+          className="hidden lg:flex flex-1 min-w-0 max-w-fit items-center gap-0.5 rounded-xl kb-nav-track p-1 overflow-x-auto no-scrollbar scroll-smooth"
         >
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
@@ -163,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => onSelectTab(tab.id)}
-                className={`relative inline-flex items-center gap-1 rounded-lg px-2.5 xl:px-3 py-1.5 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`relative inline-flex shrink-0 items-center gap-1 rounded-lg px-2 xl:px-2.5 py-1.5 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   selected
                     ? 'kb-nav-pill-active'
                     : 'text-[var(--kb-text-muted)] hover:text-[var(--kb-text)] hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
@@ -177,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Right: Theme Toggle, Audio, Alerts, Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -218,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {user ? (
             <div className="flex items-center gap-1.5 ml-0.5">
-              <div className="hidden sm:inline-flex items-center gap-2 rounded-xl kb-glass-pill pl-1 pr-2.5 py-0.5 max-w-[144px]">
+              <div className="hidden sm:inline-flex items-center gap-2 rounded-xl kb-glass-pill pl-1 pr-2.5 py-0.5 max-w-[116px] xl:max-w-[144px]">
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#6366F1] to-[#4338CA] text-[10px] font-bold text-white uppercase shadow-sm">
                   {user.name.slice(0, 1)}
                 </span>
