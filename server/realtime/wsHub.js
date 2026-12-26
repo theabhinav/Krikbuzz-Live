@@ -232,6 +232,12 @@ export class MatchWebSocketHub {
     const viewerCount = this.getUniqueViewerCount(matchId);
     const socketCount = this.rooms.get(matchId)?.size ?? 1;
 
+    const matchResetWhileAway =
+      sinceSeq !== null && sinceSeq > snap.scorecard.lastSeq;
+    if (matchResetWhileAway) {
+      client.lastSentSeq = 0;
+    }
+
     this.safeSend(
       ws,
       JSON.stringify({
@@ -244,14 +250,18 @@ export class MatchWebSocketHub {
         recentBalls: snap.recentBalls,
         viewerCount,
         socketCount,
-        replayingFrom: sinceSeq,
+        replayingFrom: matchResetWhileAway ? 0 : sinceSeq,
+        matchReset: matchResetWhileAway,
       })
     );
 
     // Step 2: If client supplied ?since=<seq>, deterministically replay every missed ball
     // in strict ascending seq order BEFORE flushing any live buffered messages.
+    // If the match reset while the client was away (sinceSeq > lastSeq), replay from 0 instead
+    // of dropping every new delivery whose seq is <= the stale sinceSeq.
     if (sinceSeq !== null) {
-      const missedBalls = getBallsSince(db, matchId, sinceSeq);
+      const effectiveSince = matchResetWhileAway ? 0 : sinceSeq;
+      const missedBalls = getBallsSince(db, matchId, effectiveSince);
       for (const ball of missedBalls) {
         this.safeSend(
           ws,
@@ -272,9 +282,10 @@ export class MatchWebSocketHub {
         JSON.stringify({
           type: 'replay_complete',
           matchId,
-          since: sinceSeq,
+          since: effectiveSince,
           replayedCount: missedBalls.length,
           lastSeq: client.lastSentSeq,
+          matchReset: matchResetWhileAway,
         })
       );
     } else {

@@ -17,6 +17,7 @@ import type { ThemeMode } from '../../hooks/useTheme';
 
 interface HeaderProps {
   viewerCount: number;
+  socketCount?: number;
   connection: ConnectionState;
   replayedCount: number;
   user: User | null;
@@ -37,6 +38,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   viewerCount,
+  socketCount,
   connection,
   replayedCount,
   user,
@@ -141,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onSimulateReconnect}
             className="hidden sm:inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            title={`Test reconnect replay (?since=seq) • Node ${instanceId}${replayedCount > 0 ? ` • Replayed ${replayedCount}` : ''}`}
+            title={`${viewerCount} unique viewer${viewerCount === 1 ? '' : 's'}${socketCount && socketCount > viewerCount ? ` • ${socketCount} open tabs` : ''} • Click to test reconnect replay • Node ${instanceId}${replayedCount > 0 ? ` • Replayed ${replayedCount}` : ''}`}
             aria-label={`Connection status ${connection}. Click to test reconnect replay.`}
           >
             {renderLivePill()}

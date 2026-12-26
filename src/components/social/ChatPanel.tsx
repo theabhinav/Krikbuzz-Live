@@ -23,7 +23,30 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [sending, setSending] = useState(false);
   const [remaining, setRemaining] = useState<number>(5);
   const [errorBanner, setErrorBanner] = useState<{ kind: 'mod' | 'rate' | 'err'; text: string } | null>(null);
+  const sentTimestampsRef = useRef<number[]>([]);
+  const refillTimerRef = useRef<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  const syncRemainingWindow = () => {
+    if (refillTimerRef.current) {
+      window.clearTimeout(refillTimerRef.current);
+      refillTimerRef.current = null;
+    }
+    const now = Date.now();
+    sentTimestampsRef.current = sentTimestampsRef.current.filter((t) => now - t < 10_000);
+    setRemaining(Math.max(0, 5 - sentTimestampsRef.current.length));
+    if (sentTimestampsRef.current.length > 0) {
+      const oldest = sentTimestampsRef.current[0];
+      const waitMs = Math.max(100, 10_050 - (now - oldest));
+      refillTimerRef.current = window.setTimeout(syncRemainingWindow, waitMs);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (refillTimerRef.current) window.clearTimeout(refillTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -43,6 +66,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     try {
       const res = await api.postChat(matchId, clean);
       setText('');
+      sentTimestampsRef.current = [...sentTimestampsRef.current, Date.now()];
+      syncRemainingWindow();
       setRemaining(res.rateLimitRemaining);
       onMessageAccepted?.(res.message);
     } catch (err) {
@@ -134,7 +159,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={`Drop a reaction (${remaining} left)…`}
+              placeholder={
+                remaining < 5
+                  ? `Drop a reaction (${remaining}/5 left in 10s)…`
+                  : 'Drop a reaction…'
+              }
               maxLength={320}
               className="flex-1 rounded-xl kb-input px-3.5 py-2 text-xs placeholder:text-[var(--kb-text-muted)]"
             />

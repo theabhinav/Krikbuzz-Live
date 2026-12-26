@@ -38,18 +38,13 @@ function getBrowserClientId(): string {
   }
 }
 
-function getTabId(): string {
-  const key = 'krikbuzz_tab_id';
-  try {
-    let id = sessionStorage.getItem(key);
-    if (!id) {
-      id = `tab-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
-      sessionStorage.setItem(key, id);
-    }
-    return id;
-  } catch {
-    return `tab-${Math.random().toString(36).slice(2, 10)}`;
+function createTabId(): string {
+  // Always generate in-memory per tab mount so duplicated Chrome/Edge tabs
+  // (which clone sessionStorage) never evict each other's WebSocket.
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `tab-${crypto.randomUUID().slice(0, 12)}`;
   }
+  return `tab-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
 }
 
 export function useMatchStream({
@@ -64,6 +59,7 @@ export function useMatchStream({
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [summaries, setSummaries] = useState<InningsSummary[]>([]);
   const [viewerCount, setViewerCount] = useState(1);
+  const [socketCount, setSocketCount] = useState(1);
   const [instanceId, setInstanceId] = useState<string>('hub-1');
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const [replayedCount, setReplayedCount] = useState(0);
@@ -148,7 +144,7 @@ export function useMatchStream({
   useEffect(() => {
     mountedRef.current = true;
     const clientId = getBrowserClientId();
-    const tabId = getTabId();
+    const tabId = createTabId();
     const channel =
       typeof BroadcastChannel !== 'undefined'
         ? new BroadcastChannel(`krikbuzz_live_${matchId}`)
@@ -158,15 +154,29 @@ export function useMatchStream({
       if (!mountedRef.current) return;
 
       if (msg.type === 'snapshot') {
-        if (msg.scorecard) {
-          setScorecard(msg.scorecard as Scorecard);
-          cacheOfflineScorecard(matchId, msg.scorecard as Scorecard);
+        const snapScorecard = msg.scorecard as Scorecard | undefined;
+        const didResetWhileAway =
+          msg.matchReset === true ||
+          (snapScorecard !== undefined &&
+            lastSeqRef.current > 0 &&
+            snapScorecard.lastSeq < lastSeqRef.current);
+
+        if (didResetWhileAway) {
+          lastSeqRef.current = 0;
+          setChat([]);
+          setBalls([]);
+          setSummaries([]);
+        }
+        if (snapScorecard) {
+          setScorecard(snapScorecard);
+          cacheOfflineScorecard(matchId, snapScorecard);
         }
         if (Array.isArray(msg.leaderboard)) setLeaderboard(msg.leaderboard as LeaderboardEntry[]);
         if (Array.isArray(msg.inningsSummaries)) setSummaries(msg.inningsSummaries as InningsSummary[]);
         if (typeof msg.viewerCount === 'number') setViewerCount(msg.viewerCount);
+        if (typeof msg.socketCount === 'number') setSocketCount(msg.socketCount);
         if (typeof msg.instanceId === 'string') setInstanceId(msg.instanceId);
-        if (Array.isArray(msg.recentBalls) && lastSeqRef.current === 0) {
+        if (Array.isArray(msg.recentBalls) && (didResetWhileAway || lastSeqRef.current === 0)) {
           const recent = msg.recentBalls as BallEvent[];
           const sorted = [...recent].sort((a, b) => b.seq - a.seq);
           setBalls(sorted);
@@ -175,6 +185,8 @@ export function useMatchStream({
               lastSeqRef.current,
               ...recent.map((b) => b.seq)
             );
+          } else if (snapScorecard) {
+            lastSeqRef.current = snapScorecard.lastSeq;
           }
         }
         setLoading(false);
@@ -308,6 +320,7 @@ export function useMatchStream({
 
       if (msg.type === 'presence' && typeof msg.viewerCount === 'number') {
         setViewerCount(msg.viewerCount);
+        if (typeof msg.socketCount === 'number') setSocketCount(msg.socketCount);
         return;
       }
 
@@ -417,8 +430,19 @@ export function useMatchStream({
       }
     };
 
+    const handlePageHide = () => {
+      const current = wsRef.current;
+      wsRef.current = null;
+      try {
+        current?.close(1000, 'Tab closed');
+      } catch {
+        // ignore
+      }
+    };
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('pagehide', handlePageHide);
     document.addEventListener('visibilitychange', handleVisibility);
 
     connect();
@@ -427,6 +451,7 @@ export function useMatchStream({
       mountedRef.current = false;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('pagehide', handlePageHide);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       const current = wsRef.current;
@@ -448,6 +473,7 @@ export function useMatchStream({
     leaderboard,
     summaries,
     viewerCount,
+    socketCount,
     instanceId,
     connection,
     replayedCount,

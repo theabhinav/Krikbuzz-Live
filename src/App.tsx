@@ -137,6 +137,7 @@ export const App: React.FC = () => {
     leaderboard,
     summaries,
     viewerCount,
+    socketCount,
     instanceId,
     connection,
     replayedCount,
@@ -246,6 +247,7 @@ export const App: React.FC = () => {
 
       <Header
         viewerCount={viewerCount}
+        socketCount={socketCount}
         connection={connection}
         replayedCount={replayedCount}
         user={user}
