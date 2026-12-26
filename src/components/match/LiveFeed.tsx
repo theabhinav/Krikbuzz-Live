@@ -1,7 +1,10 @@
-import React from 'react';
-import { Award, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Award, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import type { BallEvent, InningsSummary } from '../../types';
 import { BallChip } from './BallChip';
+
+const INITIAL_VISIBLE_BALLS = 10;
+const LOAD_MORE_STEP = 10;
 
 interface LiveFeedProps {
   balls: BallEvent[];
@@ -9,7 +12,18 @@ interface LiveFeedProps {
 }
 
 export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_BALLS);
   const latestBall = balls[0];
+
+  // Reset pagination neatly when a fresh match starts
+  useEffect(() => {
+    if (balls.length === 0) {
+      setVisibleCount(INITIAL_VISIBLE_BALLS);
+    }
+  }, [balls.length]);
+
+  const visibleBalls = balls.slice(0, visibleCount);
+  const remainingCount = Math.max(0, balls.length - visibleBalls.length);
 
   return (
     <div className="space-y-4">
@@ -74,7 +88,9 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
         <div className="flex items-center justify-between border-b border-[var(--kb-border)] px-5 py-3.5">
           <h2 className="text-sm font-bold text-[var(--kb-text)]">Ball-by-Ball Commentary</h2>
           <span className="font-mono-num text-[11px] text-[var(--kb-text-muted)]">
-            {balls.length} deliveries
+            {balls.length > visibleBalls.length
+              ? `${visibleBalls.length} of ${balls.length} balls`
+              : `${balls.length} deliveries`}
           </span>
         </div>
 
@@ -83,12 +99,13 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
             Waiting for the first delivery…
           </div>
         ) : (
-          <ul
-            className="divide-y divide-[var(--kb-border)]"
-            aria-live="polite"
-            aria-relevant="additions"
-          >
-            {balls.map((ball, idx) => {
+          <>
+            <ul
+              className="divide-y divide-[var(--kb-border)]"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              {visibleBalls.map((ball, idx) => {
               const titleColor = ball.isWicket
                 ? 'text-[var(--kb-crimson)]'
                 : ball.runsBatter === 6
@@ -142,6 +159,32 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({ balls, summaries }) => {
               );
             })}
           </ul>
+
+            {balls.length > INITIAL_VISIBLE_BALLS && (
+              <div className="border-t border-[var(--kb-border)] px-5 py-3 flex items-center justify-center gap-2.5">
+                {remainingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((c) => c + LOAD_MORE_STEP)}
+                    className="inline-flex items-center gap-1.5 rounded-xl kb-pill-indigo px-4 py-2 text-xs font-semibold hover:brightness-95 transition cursor-pointer"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    See more ({Math.min(LOAD_MORE_STEP, remainingCount)} of {remainingCount} older)
+                  </button>
+                )}
+                {visibleCount > INITIAL_VISIBLE_BALLS && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(INITIAL_VISIBLE_BALLS)}
+                    className="inline-flex items-center gap-1.5 rounded-xl kb-glass-pill px-4 py-2 text-xs font-semibold text-[var(--kb-text-secondary)] hover:text-[var(--kb-indigo)] transition cursor-pointer"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    Show less
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
