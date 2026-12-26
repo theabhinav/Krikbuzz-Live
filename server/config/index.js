@@ -38,7 +38,7 @@ export const config = {
     Number(process.env.SIMULATOR_INTERVAL_MS ?? 2600)
   ),
   geminiApiKey: (process.env.GEMINI_API_KEY ?? '').trim(),
-  geminiModel: (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash').trim(),
+  geminiModel: (process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite').trim(),
   redisUrl: (process.env.REDIS_URL ?? '').trim(),
   chatRateLimit: {
     maxMessages: 5,

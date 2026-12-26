@@ -201,6 +201,12 @@ export function createApp({ pubsub, simulator, wsHub }) {
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
     }
+    const db = getDb();
+    pubsub?.publish(req.params.id, {
+      type: 'leaderboard',
+      matchId: req.params.id,
+      leaderboard: getLeaderboard(db, req.params.id),
+    });
     return res.status(result.status).json({ prediction: result.prediction });
   });
 

@@ -140,9 +140,22 @@ export class MatchWebSocketHub {
     if (!room || room.size === 0) return;
 
     const payloadStr = JSON.stringify(message);
+    const isReset = message.type === 'reset';
     const isBall = message.type === 'ball' && Number.isInteger(message.seq);
 
     for (const client of room) {
+      if (isReset) {
+        // Critical: clear lastSentSeq so deliveries from the newly reset match
+        // (starting back at seq = 1) are never dropped by the dedupe guard.
+        client.lastSentSeq = 0;
+        if (client.replaying) {
+          client.buffer = client.buffer.filter((m) => m.type !== 'ball');
+          client.buffer.push(message);
+          continue;
+        }
+        this.safeSend(client.ws, payloadStr);
+        continue;
+      }
       if (client.replaying) {
         // Buffer concurrent live messages while replay is draining so order is strictly preserved
         client.buffer.push(message);
@@ -300,6 +313,11 @@ export class MatchWebSocketHub {
     client.replaying = false;
     while (client.buffer.length > 0) {
       const queued = client.buffer.shift();
+      if (queued.type === 'reset') {
+        client.lastSentSeq = 0;
+        this.safeSend(ws, JSON.stringify(queued));
+        continue;
+      }
       if (queued.type === 'ball' && Number.isInteger(queued.seq)) {
         if (queued.seq <= client.lastSentSeq) continue;
         client.lastSentSeq = queued.seq;

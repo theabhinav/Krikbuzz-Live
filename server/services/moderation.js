@@ -11,10 +11,10 @@ function getGemini() {
 }
 
 const SEVERE_PATTERNS = [
-  /\b(fuck|fucking|fucker|shit|bullshit|bitch|asshole|bastard|dick|cunt|motherfucker|mf|stfu)\b/i,
+  /\b(fuck|fucking|fucker|fck|fckr|fuk|fukr|shit|bullshit|bitch|btch|asshole|ahole|bastard|dick|cunt|motherfucker|motherfckr|motherfcker|mthrfckr|mf|stfu|wtff?|stf)\b/i,
   /\b(idiot|moron|retard|loser|scumbag|trash\s+human|stupid\s+dog)\b/i,
   /\b(kill\s+yourself|kys|go\s+die|i\s+will\s+kill|hope\s+you\s+die|die\s+you)\b/i,
-  /\b(madarchod|behenchod|bhenchod|chutiya|bhosdike|harami|gaandu|gandu|randi|kamina|kutte|sale\s+kutte|mc|bc)\b/i,
+  /\b(madarchod|maderchod|mdrchd|behenchod|bhenchod|behnchod|bhnchd|bchd|betichod|betihod|btchd|chutiya|chutya|chut|chodu|chod|bhosdike|bhosdi|bhosd|bsdk|bdk|bkl|mkc|tmkc|harami|haramkhor|gaandu|gandu|gndu|gaand|gand|lodu|loda|lauda|laude|lund|lwda|lvd|randi|rndi|bhadwa|bhadwe|chinal|jhatu|jhaatu|kamina|kutti|kutta|kutte|sale\s+kutte|mc|bc)\b/i,
   /\b(fix(?:ed|er|ing)?\s+match|scam(?:mer)?\s+link|free\s+crypto|whatsapp\s+me\s+\+?\d|betting\s+tips|telegram\s+link)\b/i,
   /\b(terrorist|slur|nigger|faggot|chink|paki)\b/i,
 ];
@@ -30,7 +30,12 @@ function normalizeLeetspeak(text) {
     .replace(/[1!|]/g, 'i')
     .replace(/[0]/g, 'o')
     .replace(/[$5]/g, 's')
-    .replace(/[*_.#\-]+/g, '');
+    .replace(/[*_.#\-]+/g, '')
+    .replace(/(.)\1{2,}/g, '$1$1');
+}
+
+function collapseRepeats(text) {
+  return text.toLowerCase().replace(/(.)\1+/g, '$1');
 }
 
 export function deterministicModeration(rawText) {
@@ -48,8 +53,9 @@ export function deterministicModeration(rawText) {
   }
 
   const normalized = normalizeLeetspeak(text);
+  const collapsed = collapseRepeats(normalized);
   for (const pattern of SEVERE_PATTERNS) {
-    if (pattern.test(text) || pattern.test(normalized)) {
+    if (pattern.test(text) || pattern.test(normalized) || pattern.test(collapsed)) {
       return {
         allowed: false,
         reason: 'Abusive, hateful, or spam language is not allowed in fan chat.',
@@ -83,9 +89,9 @@ export async function moderateChatMessage(rawText) {
   try {
     const response = await ai.models.generateContent({
       model: config.geminiModel,
-      contents: `Classify this live cricket fan chat message for moderation.
+      contents: `Classify this live cricket fan chat message for moderation (supports English and Hinglish/Hindi in Latin script).
 Allow friendly banter, cricket excitement, team cheering, mild sports disappointment (e.g., "terrible shot", "bad over", "oh no!").
-Block profanity, insults directed at people/players/fans, slurs, hate speech, threats, sexual content, or betting/scam spam.
+Block profanity, Hindi/Hinglish slurs, vowel-dropped or misspelled abuses (like "fckr", "btchd", "lodu"), insults directed at people/players/fans, hate speech, threats, sexual content, or betting/scam spam.
 
 Message: ${JSON.stringify(String(rawText).slice(0, 320))}
 

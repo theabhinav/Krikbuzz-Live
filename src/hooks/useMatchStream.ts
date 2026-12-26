@@ -68,6 +68,7 @@ export function useMatchStream({
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [circlePing, setCirclePing] = useState<{ circleId: string; ts: number } | null>(null);
+  const [predictionVersion, setPredictionVersion] = useState(0);
 
   const lastSeqRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
@@ -286,6 +287,7 @@ export function useMatchStream({
       }
 
       if (msg.type === 'prediction_result') {
+        setPredictionVersion((v) => v + 1);
         onPredictionRef.current?.(
           msg as {
             innings: number;
@@ -298,6 +300,7 @@ export function useMatchStream({
             }>;
           }
         );
+        if (!fromBroadcast) channel?.postMessage(msg);
         return;
       }
 
@@ -326,6 +329,7 @@ export function useMatchStream({
 
       if (msg.type === 'reset') {
         lastSeqRef.current = 0;
+        setReplayedCount(0);
         setBalls([]);
         setChat([]);
         setSummaries([]);
@@ -486,6 +490,7 @@ export function useMatchStream({
     setLeaderboard,
     setChat,
     circlePing,
+    predictionVersion,
     simulateDropAndCatchUp,
   };
 }

@@ -407,12 +407,18 @@ export function computeScorecard(matchRow, balls) {
   }
   const teamAWinProb = firstBat.code === teamA.code ? firstBatWinProb : 100 - firstBatWinProb;
 
-  // Next open prediction over
-  const nextPredictionOver =
+  // Next open prediction over (roll smoothly into Innings 2 Over 1 during Innings 1 Over 20)
+  let targetInnings = activeInningsNum;
+  let nextPredictionOver =
     active.currentOver.balls.length === 0
       ? active.currentOver.over
       : active.currentOver.over + 1;
-  const predictionOpen = !isCompleted && nextPredictionOver <= maxOvers;
+  let predictionOpen = !isCompleted && nextPredictionOver <= maxOvers;
+  if (!isCompleted && activeInningsNum === 1 && nextPredictionOver > maxOvers) {
+    targetInnings = 2;
+    nextPredictionOver = 1;
+    predictionOpen = true;
+  }
 
   return {
     matchId: matchRow.id,
@@ -447,7 +453,7 @@ export function computeScorecard(matchRow, balls) {
       [teamB.code]: 100 - teamAWinProb,
     },
     predictionTarget: {
-      innings: activeInningsNum,
+      innings: targetInnings,
       over: nextPredictionOver,
       open: predictionOpen,
       locked: !predictionOpen,

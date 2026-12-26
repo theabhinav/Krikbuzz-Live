@@ -8,6 +8,7 @@ interface PredictPanelProps {
   scorecard: Scorecard;
   leaderboard: LeaderboardEntry[];
   user: User | null;
+  predictionVersion?: number;
   onOpenAuth: () => void;
   onNotify: (title: string, body: string) => void;
 }
@@ -23,6 +24,7 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
   scorecard,
   leaderboard,
   user,
+  predictionVersion = 0,
   onOpenAuth,
   onNotify,
 }) => {
@@ -31,6 +33,13 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const target = scorecard.predictionTarget;
+
+  useEffect(() => {
+    if (scorecard.lastSeq === 0) {
+      setFeedback(null);
+      setMyPredictions([]);
+    }
+  }, [scorecard.lastSeq]);
 
   useEffect(() => {
     if (!user) {
@@ -47,7 +56,15 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [matchId, user, scorecard.currentOver.over, scorecard.lastSeq]);
+  }, [
+    matchId,
+    user,
+    scorecard.activeInnings,
+    scorecard.currentOver.over,
+    scorecard.status,
+    scorecard.lastSeq === 0,
+    predictionVersion,
+  ]);
 
   const existingForTarget = myPredictions.find(
     (p) => p.innings === target.innings && p.over === target.over
@@ -88,10 +105,19 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
         <div className="flex items-start justify-between gap-2 mb-3.5">
           <div>
             <h2 className="text-sm font-bold text-[var(--kb-text)]">
-              Over {target.over} Forecast
+              {scorecard.status === 'completed'
+                ? 'Match Complete'
+                : `Over ${target.over} Forecast`}
+              {scorecard.status !== 'completed' && target.innings !== scorecard.activeInnings && (
+                <span className="ml-1.5 rounded-md bg-[var(--kb-indigo-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--kb-indigo)] align-middle">
+                  Inn {target.innings}
+                </span>
+              )}
             </h2>
             <p className="text-[11px] text-[var(--kb-text-muted)] mt-0.5">
-              10 pts exact • 3 pts adjacent • locks on ball 1
+              {scorecard.status === 'completed'
+                ? 'New match starting shortly…'
+                : '10 pts exact • 3 pts adjacent • locks on ball 1'}
             </p>
           </div>
           {target.open ? (
@@ -102,7 +128,7 @@ export const PredictPanel: React.FC<PredictPanelProps> = ({
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--kb-crimson-soft)] border border-[#BE123C]/25 px-2.5 py-0.5 text-[10px] font-bold text-[var(--kb-crimson)] shrink-0">
               <Lock className="h-3 w-3" />
-              Locked
+              {scorecard.status === 'completed' ? 'Next Match' : 'Locked'}
             </span>
           )}
         </div>

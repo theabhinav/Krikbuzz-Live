@@ -149,6 +149,7 @@ export const App: React.FC = () => {
     pushToast,
     setChat,
     circlePing,
+    predictionVersion,
     simulateDropAndCatchUp,
   } = useMatchStream({
     matchId: DEMO_MATCH_ID,
@@ -336,6 +337,7 @@ export const App: React.FC = () => {
                     scorecard={scorecard}
                     leaderboard={leaderboard}
                     user={user}
+                    predictionVersion={predictionVersion}
                     onOpenAuth={() => setAuthOpen(true)}
                     onNotify={(title, body) => pushToast({ kind: 'prediction', title, body })}
                   />
@@ -379,6 +381,7 @@ export const App: React.FC = () => {
                     scorecard={scorecard}
                     leaderboard={leaderboard}
                     user={user}
+                    predictionVersion={predictionVersion}
                     onOpenAuth={() => setAuthOpen(true)}
                     onNotify={(title, body) => pushToast({ kind: 'prediction', title, body })}
                   />
