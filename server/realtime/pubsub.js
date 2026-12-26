@@ -12,6 +12,14 @@ export class MatchPubSub {
     this.subClient = null;
     this.mode = 'local';
     this.connected = false;
+    this.lastErrorLogAt = 0;
+  }
+
+  logRedisError(kind, message) {
+    const now = Date.now();
+    if (now - this.lastErrorLogAt < 15_000) return;
+    this.lastErrorLogAt = now;
+    console.warn(`[pubsub:${config.instanceId}] Redis ${kind} error: ${message}`);
   }
 
   async init() {
@@ -26,10 +34,18 @@ export class MatchPubSub {
       this.subClient = this.pubClient.duplicate();
 
       this.pubClient.on('error', (err) => {
-        console.warn(`[pubsub:${config.instanceId}] Redis pub error:`, err.message);
+        this.connected = false;
+        this.logRedisError('pub', err.message);
       });
       this.subClient.on('error', (err) => {
-        console.warn(`[pubsub:${config.instanceId}] Redis sub error:`, err.message);
+        this.connected = false;
+        this.logRedisError('sub', err.message);
+      });
+      this.pubClient.on('ready', () => {
+        if (this.subClient?.isReady) this.connected = true;
+      });
+      this.subClient.on('ready', () => {
+        if (this.pubClient?.isReady) this.connected = true;
       });
 
       await this.pubClient.connect();
@@ -72,10 +88,15 @@ export class MatchPubSub {
     };
 
     if (this.mode === 'redis' && this.pubClient?.isReady) {
-      await this.pubClient.publish(`${CHANNEL_PREFIX}${matchId}`, JSON.stringify(envelope));
-    } else {
-      this.emitter.emit(matchId, envelope);
+      try {
+        await this.pubClient.publish(`${CHANNEL_PREFIX}${matchId}`, JSON.stringify(envelope));
+        return;
+      } catch (err) {
+        this.connected = false;
+        this.logRedisError('publish', err.message);
+      }
     }
+    this.emitter.emit(matchId, envelope);
   }
 
   subscribe(matchId, handler) {
