@@ -1,84 +1,97 @@
 # Krikbuzz Live — System Architecture
 
-This document details the engineering design, concurrency guarantees, AI guardrails, 3D rendering architecture, and 100,000-fan scaling strategy behind **Krikbuzz Live**.
+This document explains the production topology, sequenced data model, zero-loss WebSocket replay & post-reset recovery protocol, AI anti-hallucination guardrails, security architecture, 3D stadium engine, and 100,000-fan scaling blueprint behind **Krikbuzz Live**.
 
 ---
 
-## 1. High-Level Architecture
+## 1. High-Level Production Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Client["React 19 + TypeScript + Vite PWA"]
-    UI["Crisp Indigo UI (Light / Dark Mode)"]
+  subgraph Client["Browser / PWA — Vercel (krikbuzz-cricket-app.vercel.app)"]
+    Loader["Light White-Indigo Preloader (~3.15s)"]
+    UI["Landing Page + SaaS Glass Match Centre"]
     Radar["Aerial Wagon Wheel"]
-    S3D["Lazy Three.js 3D Stadium + Players"]
-    SW["Service Worker (sw.js) + Offline Scorecard"]
-    WSClient["useMatchStream (clientId, tabId, ?since=seq)"]
+    S3D["Lazy Three.js 3D Stadium v3"]
+    SW["Service Worker (sw.js v17) + Offline Scorecard"]
+    WSClient["useMatchStream (clientId, in-memory tabId, ?since=seq)"]
     BC["BroadcastChannel Cross-Tab Sync"]
   end
 
-  subgraph Server["Node.js 24 (Express 5 + ws)"]
-    API["REST API (/api/*)"]
-    Hub["WebSocket Hub (/ws)"]
-    Sim["Ball Simulator (demo, 2.6s loop)"]
-    DB["SQLite WAL (node:sqlite)"]
-    Bus["MatchPubSub (Redis / Local Fallback)"]
-    AI["Google AI Studio (@google/genai) + Grounded Fallback"]
-    Mod["Layered Chat Moderation (Heuristic + Gemini)"]
-    RL["Sliding-Window Rate Limiter (5 / 10s)"]
+  subgraph Edge["External Managed Services"]
+    Redis["Upstash Redis Pub/Sub (TLS rediss://)"]
+    Gemini["Google AI Studio (gemini-2.5-flash)"]
   end
 
-  UI --> API
-  WSClient <--> Hub
+  subgraph Server["Railway Always-On Node.js (krikbuzz-api-production-52d051a8.up.railway.app)"]
+    API["Express 5 REST API (/api/*)"]
+    Hub["WebSocket Hub (/ws)"]
+    Sim["Ball Simulator (demo, 2.6s loop, 50/50 toss)"]
+    DB["SQLite WAL (/data/krikbuzz.db Volume)"]
+    Bus["MatchPubSub (Redis + Local Fallback)"]
+    AI["Grounded AI + Numeric Verifier"]
+    Mod["2-Stage Chat Moderation (Heuristic + Gemini)"]
+    RL["Bounded Sliding-Window Rate Limiters"]
+  end
+
+  Loader --> UI
+  UI -->|"HTTPS (VITE_API_URL)"| API
+  WSClient <-->|"WSS (VITE_WS_URL)"| Hub
   WSClient <--> BC
   Radar --> S3D
   Sim --> DB
   Sim --> Bus
   Sim -. "async non-blocking" .-> AI
+  AI --> Gemini
+  Mod --> Gemini
   API --> DB
   API --> Bus
   API --> RL
   API --> Mod
   API --> AI
+  Bus <-->|"pSubscribe krikbuzz:match:*"| Redis
   Bus <--> Hub
 ```
 
 ---
 
-## 2. Sequenced Data Model & Persistence (`server/db.js`, `server/cricket.js`)
+## 2. Sequenced Data Model & Persistence (`server/db/index.js`, `server/services/cricket.js`)
 
-Persistence uses Node's built-in `node:sqlite` (`DatabaseSync`) configured with:
+Persistence runs on Node's built-in `node:sqlite` (`DatabaseSync`) with:
 - `PRAGMA journal_mode = WAL` (concurrent reads alongside writes)
 - `PRAGMA foreign_keys = ON`
 - `PRAGMA busy_timeout = 5000`
-- Indexed lookups on `balls(match_id, seq)` and `balls(match_id, innings, over_num)`
+- Indexed lookups on `balls(match_id, seq)`, `balls(match_id, innings, over_num)`, `social_circle_members(user_id)`, and `social_circle_messages(circle_id, created_at DESC)`
 
-### Core Tables
+### Tables
 | Table | Purpose | Key Constraint |
 | --- | --- | --- |
 | `users` | Accounts & server-assigned roles (`fan` \| `admin`) | `email UNIQUE` |
-| `matches` | Fixture metadata, squads, status | `id PRIMARY KEY` (`demo` always live) |
-| `balls` | Immutable delivery stream with commentary | `UNIQUE(match_id, seq)` |
-| `predictions` | Per-over fan bucket picks & scored points | `UNIQUE(match_id, user_id, innings, over_num)` |
-| `chat_messages` | Moderated fan chat history | Indexed `(match_id, created_at DESC)` |
-| `innings_summaries` | G2 AI innings summaries (3 highlights) | `UNIQUE(match_id, innings)` |
+| `matches` | Fixture metadata, squads, bowlers, toss (`metadata_json`), status | `id PRIMARY KEY` (`demo` always live) |
+| `balls` | Immutable delivery stream + async AI commentary | `UNIQUE(match_id, seq)` |
+| `predictions` | Per-over fan bucket picks & auto-scored points | `UNIQUE(match_id, user_id, innings, over_num)` |
+| `chat_messages` | Public match fan chat (auto-cleared on match reset) | Indexed `(match_id, created_at DESC)` |
+| `innings_summaries` | G2 AI innings summaries (3 factual highlights) | `UNIQUE(match_id, innings)` |
+| `social_circles` | Private watch-party groups (max 12 members) | `invite_code UNIQUE` |
+| `social_circle_members` | Circle memberships (preserved across match resets) | `PRIMARY KEY (circle_id, user_id)` |
+| `social_circle_messages` | Private circle messages (auto-cleared on match reset) | Indexed `(circle_id, created_at DESC)` |
 
-### Authoritative Cricket Math
-The scorecard (`computeScorecard`) is derived purely from stored deliveries:
+### Authoritative Cricket Math (`server/services/cricket.js`)
+The scorecard (`computeScorecard`) is computed deterministically from stored balls:
 - **Wides (`wd`)** and **no-balls (`nb`)** add runs/extras **without** incrementing `legalBalls` or overs (`0.1 → 0.2`).
 - Wides do **not** increment batter balls faced.
 - Byes (`b`) and leg-byes (`lb`) do **not** count against bowler runs conceded.
-- Run rate is exact: `(runs / legalBalls) * 6`.
+- Exact run rate: `(runs / legalBalls) * 6`.
 - Over numbers are 1-indexed (`1` = `0.1–0.6`, `2` = `1.1–1.6`).
+- Every new/looped `demo` match starts cleanly at `0.0` with a **fair 50/50 random coin toss** (`battingFirstCode` persisted in `matches.metadata_json`).
 
-> **Deployment note**: For ephemeral cloud containers, mount a persistent volume and set `DB_PATH=/data/krikbuzz.db`—or swap `server/db.js` to PostgreSQL (Neon / Supabase) when running multiple instances.
+> **Production persistence**: Railway mounts a persistent volume at `/data` with `DB_PATH=/data/krikbuzz.db`. At multi-instance write scale, replace `server/db/index.js` with managed PostgreSQL (primary + read replicas).
 
 ---
 
-## 3. Zero-Loss WebSocket Hub & Reconnect Replay (`server/wsHub.js`)
+## 3. Zero-Loss WebSocket Hub & Replay (`server/realtime/wsHub.js`)
 
-### Reconnect Flow (Walkthrough Answer #1)
-How does a reconnecting fan get every missed ball **without loss or duplication**?
+### Reconnect & Replay Protocol (Walkthrough Answer #1)
 
 ```mermaid
 sequenceDiagram
@@ -89,114 +102,149 @@ sequenceDiagram
   C->>H: Connect /ws?matchId=demo&clientId=X&tabId=T&since=10
   H->>H: Evict stale socket with same tabId
   H->>H: Set client.replaying = true, create buffer[]
-  H->>C: snapshot (cached scorecard, unique viewerCount)
-  H->>DB: SELECT * FROM balls WHERE match_id='demo' AND seq > 10 ORDER BY seq ASC
-  Note over H: Live ball #15 arrives mid-replay → pushed into buffer[]
+  H->>C: snapshot (cached scorecard, viewerCount, socketCount, matchReset)
+  H->>DB: SELECT * FROM balls WHERE match_id='demo' AND seq > effectiveSince ORDER BY seq ASC
+  Note over H: Live ball #15 arrives mid-replay → queued in buffer[]
   DB-->>H: Balls [11, 12, 13, 14]
-  H->>C: ball 11 (replayed)
-  H->>C: ball 12 (replayed)
-  H->>C: ball 13 (replayed)
-  H->>C: ball 14 (replayed)
-  H->>C: replay_complete (lastSeq = 14)
-  H->>H: Set replaying = false, flush buffer[] skipping seq <= 14
+  H->>C: ball 11..14 (replayed: true)
+  H->>C: replay_complete (since, replayedCount, lastSeq, matchReset)
+  H->>H: Set replaying = false, flush buffer[] skipping seq <= lastSentSeq
   H->>C: ball 15 (live!)
 ```
 
-### Additional Hub Guarantees
-- **1 socket per tab**: Matching `tabId` reconnects immediately terminate the prior socket, making double-counted sockets impossible.
-- **Unique viewer counting**: Tracks distinct `clientId` values separately from raw TCP sockets (`totalUniqueViewers` vs `totalConnections`).
-- **Throttled presence broadcasts**: 250ms debounce eliminates `O(N²)` connection storms (reduced **1,000-client connect time from 20.0s → 1.68s**).
-- **Snapshot caching**: In-memory cache per match invalidated on `ball`, `commentary`, `leaderboard`, `innings_summary`, and `reset` events.
-- **Backpressure & hygiene**: `perMessageDeflate: false`, `bufferedAmount > 1 MB` protection, 15s ping/pong heartbeat culling dead sockets.
-- **Cross-tab sync**: `BroadcastChannel` propagates incoming balls/commentary/chat across sibling tabs in the same browser within the same millisecond.
+### Post-Reset Replay Recovery
+Because the `demo` match loops forever, a disconnected tab can wake up holding a stale `since` (e.g. `since = 180`) after the match already reset (`lastSeq = 40`).
+- **Detection**: `const matchResetWhileAway = sinceSeq !== null && sinceSeq > snap.scorecard.lastSeq;`
+- **Server recovery**: Flags `matchReset: true` on `snapshot` & `replay_complete`, sets `effectiveSince = 0` and `client.lastSentSeq = 0`, replays `1..lastSeq`, and resumes live streaming — preventing any delivery from being dropped.
+- **Client recovery (`src/hooks/useMatchStream.ts`)**: Clears stale `balls`, `chat`, and `summaries`, resets `lastSeqRef.current`, and hydrates the new match snapshot seamlessly.
+
+### Presence, Multi-Tab & Backpressure Guarantees
+- **Unique viewer vs open tab counts**: `clientId` (`localStorage`) identifies a browser (`totalUniqueViewers`), while `totalConnections` tracks open sockets. Header tooltip surfaces both.
+- **Per-mount in-memory `tabId`**: Avoids Chrome/Edge tab duplication cloning `sessionStorage` and causing mutual socket eviction loops; same-tab reconnects still cleanly evict that tab's own prior socket.
+- **Instant tab-close updates**: `pagehide` handler sends a clean `ws.close(1000)` so viewer count updates within `~250ms` rather than waiting for the 15s ping/pong heartbeat.
+- **Throttled presence broadcasts**: 250ms debounce prevents `O(N²)` connect storms.
+- **Cross-tab sync**: `BroadcastChannel` propagates live balls, commentary, chat, leaderboard, `circle_ping`, and `reset` events to sibling tabs immediately.
+- **Hygiene**: `perMessageDeflate: false`, `bufferedAmount > 1 MB` slow-consumer guard, and 2s snapshot cache invalidated on state mutations.
 
 ---
 
-## 4. Predictions, Locking & Leaderboard (`server/predictions.js`)
+## 4. Predictions, Locking & Leaderboard (`server/services/predictions.js`)
 
 - Buckets: `0-5`, `6-10`, `11+`.
-- **Lock rule**: Predictions close the instant **any** delivery is recorded in `(innings, over)` (or the match has passed that over) → `HTTP 409`.
-- **Single prediction**: Enforced at both application layer and database `UNIQUE` constraint → `HTTP 409`.
-- **Auto-scoring**: Triggered atomically when the 6th legal ball lands or the innings ends:
+- **Lock rule**: Predictions lock the instant **any** delivery is recorded in `(innings, over)` (or play has passed it) → `HTTP 409`.
+- **No double predictions**: Enforced in both service logic and SQLite `UNIQUE(match_id, user_id, innings, over_num)` → `HTTP 409`.
+- **Scoring**: Triggered atomically on the 6th legal ball or innings completion:
   - Exact bucket = **10 pts**
   - Adjacent bucket (`0-5 ↔ 6-10 ↔ 11+`) = **3 pts**
   - Otherwise = **0 pts**
-- Publishes `prediction_result` and `leaderboard` events immediately over the hub.
+- Broadcasts `prediction_result` and updated `leaderboard` events immediately over the hub.
 
 ---
 
-## 5. Fan Chat Rate Limiting & Moderation (`server/moderation.js`, `server/app.js`)
+## 5. Fan Chat & Private Social Circles (`server/app.js`, `server/services/moderation.js`, `server/services/circles.js`)
 
-1. **Auth**: Valid `Bearer` JWT required (`401` otherwise).
-2. **Sliding-window rate limit**: Max **5 messages / 10 seconds** per `(matchId, userId)` → `HTTP 429` with `Retry-After`. Blocked abuse attempts count toward the limit so bots cannot spam the moderation LLM for free.
+### Public Fan Chat (`M5`)
+1. **Auth**: Valid Bearer JWT required (`401`).
+2. **Sliding-window rate limiter**: Max **5 messages / 10 seconds** per `(matchId, userId)` → `HTTP 429` with `Retry-After`. Blocked abuse attempts still count toward the window so bots cannot spam the moderation model. Client UI (`src/components/social/ChatPanel.tsx`) mirrors the 10s rolling window so the cooldown auto-refills cleanly.
 3. **Two-stage moderation**:
-   - Stage 1: Fast deterministic regex + leetspeak normalization catching profanity, slurs, threats, hate targeting, excessive repeated-char spam, and scam/betting links.
-   - Stage 2: Optional Gemini classification (`temperature: 0`) when `GEMINI_API_KEY` is configured.
-   - Violations return **`HTTP 422`** with a user-facing reason and never reach the DB or WebSocket room.
+   - Stage 1: Deterministic regex + leetspeak normalization catching profanity, slurs, threats, repeated-char spam, and betting/scam links.
+   - Stage 2: Gemini classification (`temperature: 0`) when `GEMINI_API_KEY` is configured.
+   - Rejections return **`HTTP 422`** and never touch SQLite or WebSocket rooms.
+
+### Private Social Circles
+- Groups of up to **12 friends** created with a random 6-character invite code (`crypto.randomInt`).
+- Membership checks (`isCircleMember`, `leaveCircle`) are strictly **match-scoped** (`JOIN social_circles`) to prevent cross-match IDOR (`403`).
+- Private messages pass through the same rate limiter (`429`) and AI moderation (`422`).
+- WebSocket emits only a privacy-safe **`{ type: "circle_ping", matchId, circleId }`** signal — private message bodies are never broadcast on the public WebSocket room.
+- Match resets wipe `chat_messages` and `social_circle_messages` while preserving circle memberships.
 
 ---
 
-## 6. Anti-Hallucination AI Guardrails (`server/ai.js`)
+## 6. Anti-Hallucination AI Guardrails (`server/services/ai.js`)
 
 ### How do we stop the AI from inventing stats? (Walkthrough Answer #2)
-1. **Single-Ball Commentary (`M6a`)**
-   - Fired **asynchronously** after the ball is persisted and broadcast over WebSocket, so AI latency never blocks the live feed.
-   - Prompt contains **only** the single delivery's JSON (no match totals, strike rates, or overs remaining).
-   - Post-validation rejects any line claiming a wicket on a non-wicket or a six on `< 6` batter runs.
-   - Updates SQLite and emits a `type: "commentary"` patch event.
-2. **Ask the Match (`M6b`)**
-   - Authoritative `matchFacts` JSON is computed directly from SQLite balls (never asking the LLM to do arithmetic).
-   - Out-of-scope classifier immediately refuses weather, salaries, career stats, future winners, umpires, and unavailable telemetry.
-   - Gemini runs at `temperature: 0.1` with explicit `REFUSE:` system instructions.
-   - **Numeric grounding verifier**: Extracts every number from Gemini's answer and checks it against the exact set of numbers present in `matchFacts`. If an ungrounded number slips through, the response transparently falls back to the verified deterministic Q&A engine.
-3. **Innings Summary (`G2`)**
+1. **Single-Ball Commentary (`M6a`)**:
+   - Triggered **asynchronously** after DB insert and WS broadcast — never blocks the live feed.
+   - Prompt contains **only** the single delivery's JSON (no totals, strike rates, or overs remaining).
+   - Post-validation rejects contradictory lines (e.g., claiming a wicket on a non-wicket or a six on `< 6` batter runs), falling back to `deterministicBallCommentary`.
+   - Patches SQLite and emits `{ type: "commentary", seq, commentary, source }`.
+2. **Ask the Match (`M6b`)**:
+   - Authoritative `matchFacts` JSON is computed directly from SQLite balls (the LLM never performs arithmetic).
+   - Out-of-scope questions (weather, salaries, career history, future predictions, unavailable telemetry) are refused.
+   - Gemini runs at `temperature: 0.1` with explicit `REFUSE:` system rules.
+   - **Numeric grounding verifier (`verifyNumericGrounding`)**: Extracts every number in Gemini's reply and validates it against the exact set of numbers in `matchFacts`. Any ungrounded number triggers fallback to the deterministic verified answer engine.
+3. **Innings Summary (`G2`)**:
    - Generated once per completed innings with exactly 3 factual highlights and stored in `innings_summaries`.
 
 ---
 
-## 7. Horizontal Scaling with Redis (`server/pubsub.js`)
+## 7. Horizontal Scaling & Fault-Tolerant Redis Pub/Sub (`server/realtime/pubsub.js`)
 
-- When `REDIS_URL` is configured, `MatchPubSub` opens dedicated publisher and subscriber clients using `pSubscribe('krikbuzz:match:*')`.
-- When `REDIS_URL` is unset, it cleanly falls back to an in-process `EventEmitter`.
-- Only **one** instance (`hub-1`) enables `SIMULATOR_ENABLED=true`; all other instances (`hub-2`, etc.) subscribe and fan out identical sequenced deliveries to their connected sockets.
-
----
-
-## 8. Frontend Architecture & 3D Stadium (`src/`)
-
-- **Crisp Indigo Broadcast Theme (`src/index.css`, `src/useTheme.ts`)**: Semantic CSS variables (`--kb-*`) switch every surface, border, text token, chart bar, ball chip, and 3D lighting mood cleanly between **Light** (`#F5F4FA` alabaster + `#4338CA` indigo) and **Dark** (`#090B14` midnight indigo + `#818CF8` indigo).
-- **No-Stale-Cache Serving (`server/app.js`, `public/sw.js`)**: `index.html` and `/sw.js` are served with `Cache-Control: no-store`, and the service worker uses network-first navigation with offline scorecard fallback (`localStorage`).
-- **Lazy 3D Stadium (`src/components/Stadium3DModal.tsx`)**:
-  - Code-split via `React.lazy` so initial page load stays fast.
-  - Built with `three` + `OrbitControls`: aerial stadium turf texture, multi-tier sloped seating (`LatheGeometry` + procedural crowd texture), roof canopy with structural ribs, perimeter boards, live canvas-textured scoreboard, sight screens, floodlights, and articulated 3D cricketers (batters with helmets/pads/bats, animated bowler run-up, crouched wicketkeeper, fielders, umpires).
-  - Dynamically switches sky & lighting between **daylight** (Light mode) and **floodlit twilight** (Dark mode).
-  - Re-syncs team jersey colors automatically when innings switch (`IND` ↔ `AUS`).
-  - Projects crisp HTML nameplates every frame from 3D world coordinates (`Striker`, `Non-striker`, `Bowler`, `Shot Landing`).
+- When `REDIS_URL` is configured, `MatchPubSub` creates dedicated publisher and subscriber clients using `pSubscribe('krikbuzz:match:*')`.
+- **Credential redaction**: Connection logs strip credentials and print only `${protocol}//${host}`.
+- **Crash-safe resilience**: `publish()` wraps Redis calls in `try/catch` and falls back to the local in-process `EventEmitter` whenever Redis disconnects or errors (`ECONNABORTED`, `ECONNRESET`, DNS blips). Error logs are throttled (max 1 per 15s), and `ready` handlers automatically restore `connected = true` once Redis reconnects.
+- Only **one** instance (`hub-1`) enables `SIMULATOR_ENABLED=true`; secondary hubs subscribe and fan out identical envelopes (`_instanceId`, `_publishedAt`).
+- **Verified live (`hub-1` `:4011` → Upstash Redis TLS → `hub-2` `:4012` WS)**: **`114ms`** cross-hub delivery.
 
 ---
 
-## 9. Scaling to 100,000 Concurrent Fans (Walkthrough Answer #3)
+## 8. Security Architecture
 
-What breaks first at 100k concurrent fans, and how we evolve each layer:
+| Control | Implementation |
+| --- | --- |
+| **HTTP Security Headers** | `x-powered-by` disabled, `trust proxy` set (`1`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), geolocation=(), microphone=(self)` |
+| **Payload Cap** | `express.json({ limit: '100kb' })` |
+| **Auth Rate Limiting** | IP sliding-window limiter (`30 req / 60s`) on `/api/auth/signup` and `/api/auth/login` |
+| **Bounded Limiter Memory** | `SlidingWindowRateLimiter` prunes expired keys whenever `hits.size > 500` |
+| **JWT & RBAC** | `HS256` explicitly pinned in `jwt.verify`; public signup forces `role: "fan"`; admin routes return `401`/`403` server-side |
+| **Cross-Match IDOR Guard** | `isCircleMember` and `leaveCircle` validate `social_circles.match_id = req.params.id` |
+| **Production Startup Warnings** | Logs `[security]` warnings if `NODE_ENV=production` runs with default `JWT_SECRET` or `ADMIN_PASSWORD` |
+| **Supply Chain & Static Checks** | `npm audit --omit=dev` → `0 vulnerabilities`; zero XSS sinks (`dangerouslySetInnerHTML`, `innerHTML`, `eval`); zero secrets in git history |
+
+---
+
+## 9. Frontend Design System, Bundling & 3D Stadium (`src/`)
+
+- **Unified Light White-Indigo SaaS Glass Theme (`src/styles/index.css`, `src/styles/landing.css`, `src/hooks/useTheme.ts`)**:
+  - Default Light Mode locked in `index.html` (ignores `prefers-color-scheme: dark`; respects explicit user toggle persisted in `localStorage`).
+  - Preloader (`LandingPreloader.tsx`): Pure white-indigo canvas (`#FFFFFF → #EEF1FA`), rotating hairline arc, `~3.15s` smooth ease (`t^2.2`), brief `100%` hold, once per session (`sessionStorage`), callbacks stored in `useRef` so background WS ticks never reset the timer, `prefers-reduced-motion` safe.
+  - Landing page (`LandingPage.tsx`): Fixed frosted navbar, hero + phone mockup, ticker strip, 6 feature cards, 3 steps, Download CTA, footer.
+- **PWA & Cache Hygiene (`server/app.js`, `public/sw.js`)**:
+  - `index.html` and `/sw.js` served with `Cache-Control: no-store`.
+  - Service worker (`krikbuzz-live-v17`) uses network-first HTML/API with offline scorecard caching in `localStorage`.
+- **Vite Code Splitting (`vite.config.ts`)**:
+  - `manualChunks` separates `react-vendor`, `motion`, and `icons`.
+  - `Stadium3DModal` is loaded via `React.lazy` (`613.23 kB` / `154.33 kB` gzip).
+- **3D Stadium v3 (`src/components/match/Stadium3DModal.tsx`)**:
+  - Built with `three` + `OrbitControls`: aerial stadium turf, multi-tier seating bowl with procedural crowd texture, illuminated glass press boxes, 20 exterior steel buttress columns, LED fascia rings, truss-legged live scoreboard, soft radial-gradient `THREE.Sprite` floodlight halos (`AdditiveBlending`), pulsing shot landing ring, gentle auto-orbit toggle, articulated 3D cricketers with run-up/swing animation, floating projected HTML nameplates, and `Broadcast` / `Aerial` / `Crease` / `Bowler` presets.
+  - Automatically switches sky/lighting between Day (Light mode) and Floodlit Night (Dark mode), and updates jersey colors on innings switch.
+
+---
+
+## 10. Scaling to 100,000 Concurrent Fans (Walkthrough Answer #3)
+
+What breaks first at 100k concurrent fans, and how each layer evolves:
 
 | Bottleneck at 100k Fans | Why It Breaks | Production Solution |
 | --- | --- | --- |
-| **Single Node WS process** | ~10–20k sockets/node memory & event-loop saturation | 8–10 stateless WS pods behind L4/L7 LB connected via Redis Pub/Sub / Kafka / NATS (already wired via `MatchPubSub`) |
-| **SQLite single-writer lock** | Concurrent predictions, chat writes & cold snapshot reads | Migrate to **PostgreSQL** (primary + read replicas + PgBouncer); cache computed scorecards & recent balls in **Redis** |
-| **In-memory rate limiter** | Fans can bypass `5/10s` by hitting different WS pods | Move `SlidingWindowRateLimiter` to a shared **Redis Lua sliding-window counter** |
-| **Reconnect thundering herd** | Mobile tower drops trigger thousands of simultaneous reconnects | Add jittered exponential backoff + CDN-cached HTTP delta endpoint (`GET /api/matches/:id/balls?since=<seq>`) |
-| **LLM quota exhaustion** | Per-fan AI calls would blow latency & budget | Already solved for commentary (generated **once per ball** centrally). Add 3–5s caching for repeated `Ask the match` queries |
+| **Single Node WS process** | ~10–20k sockets/node memory, FD & event-loop limits | 8–10 stateless WS pods behind L4/L7 LB bridged via sharded Redis Pub/Sub / Kafka / NATS (already abstracted in `MatchPubSub`) |
+| **SQLite single-writer lock** | Concurrent predictions, chat writes & cold snapshot reads | Migrate to managed **PostgreSQL** (primary + read replicas + PgBouncer); cache scorecards & recent balls in **Redis** |
+| **In-memory rate limiter** | Users can bypass `5/10s` across different pods | Move `SlidingWindowRateLimiter` to a shared **Redis Lua sliding-window counter** |
+| **Instance-local presence counts** | Each pod only counts its own sockets | Maintain Redis `SADD`/`SCARD` (or HyperLogLog/TTL sets) per `matchId` for global viewer counts |
+| **Reconnect thundering herd** | Mobile tower drops cause simultaneous reconnect spikes | Jittered exponential backoff + CDN-cached HTTP delta endpoint (`GET /api/matches/:id/balls?since=<seq>`) |
+| **LLM quota & latency** | Per-fan AI calls would blow cost & latency | Commentary is already generated **once per ball** centrally; add 3–5s caching for repeated `Ask the match` queries |
 
 ---
 
-## 10. Verified Benchmark Summary
-
-Run locally via `node scripts/full-audit.js`:
+## 11. Verified Benchmark & Production Audit Summary
 
 | Check | Result |
 | --- | --- |
-| **100-client live fan-out** | `100/100` connected in `275ms`, `0` missed, `0` dupes (`p50=30ms`, `p95=40ms`, `max=41ms`) |
-| **20 simultaneous reconnect replays** | Exact ascending order `[3, 4, 5, 6, 7]`, `0` missed, `0` dupes |
-| **1,000-client connect time** | `1,687ms` (down from `20,017ms` pre-throttle) |
+| **`npm test`** | `3/3` passed (unit math, moderation, M1–M6 integration contract) |
+| **`node scripts/full-audit.js` (100 clients)** | `100/100` delivered, `0` missed, `0` dupes (`connect=579ms`, `p50=222ms`, `p95=236ms`, `max=237ms`, `final connections=0`) |
+| **20 simultaneous reconnect replays** | Exact ascending `[3, 4, 5, 6, 7]`, `0` missed, `0` dupes |
 | **Tab dedupe (5 tabs, same browser)** | `totalConnections=5`, `totalUniqueViewers=1` |
-| **Contract test suite (`npm test`)** | `3/3` passed (unit + M1–M6 integration) |
+| **G1 Redis 2-instance proof** | `hub-1` → Upstash Redis TLS → `hub-2` WS in `114ms` |
+| **Live post-reset WS recovery (Railway)** | `?since=9999` → `matchReset: true`, replayed `228` balls from `0`, then streamed live `seq=229` |
+| **Live browser check (Vercel → Railway)** | `LIVE` progression (`IND 133/4 → 138/4 → 139/4`), `0` console errors, `0` network errors |
+| **Dependency security audit** | `npm audit --omit=dev` → `0 vulnerabilities` |
