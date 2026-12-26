@@ -45,6 +45,10 @@ export class MatchWebSocketHub {
     this.heartbeatTimer.unref?.();
   }
 
+  getConnectionCount(matchId) {
+    return this.rooms.get(matchId)?.size ?? 0;
+  }
+
   getUniqueViewerCount(matchId) {
     const room = this.rooms.get(matchId);
     if (!room) return 0;

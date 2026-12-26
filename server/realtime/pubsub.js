@@ -80,14 +80,15 @@ export class MatchPubSub {
     }
   }
 
-  async publish(matchId, message) {
+  async publish(matchId, message, options = {}) {
+    const { localOnly = false } = options;
     const envelope = {
       ...message,
       _instanceId: config.instanceId,
       _publishedAt: Date.now(),
     };
 
-    if (this.mode === 'redis' && this.pubClient?.isReady) {
+    if (!localOnly && this.mode === 'redis' && this.pubClient?.isReady) {
       try {
         await this.pubClient.publish(`${CHANNEL_PREFIX}${matchId}`, JSON.stringify(envelope));
         return;

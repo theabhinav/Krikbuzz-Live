@@ -17,6 +17,7 @@ async function main() {
   const simulator = new MatchSimulator(pubsub);
   const server = http.createServer();
   const wsHub = new MatchWebSocketHub(server, pubsub);
+  simulator.setHasViewersFn((matchId) => wsHub.getConnectionCount(matchId) > 0);
   const app = createApp({ pubsub, simulator, wsHub });
 
   server.on('request', app);

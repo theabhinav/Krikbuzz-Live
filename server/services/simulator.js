@@ -14,7 +14,12 @@ import {
   formatOvers,
 } from './cricket.js';
 import { scoreCompletedOver, getLeaderboard } from './predictions.js';
-import { generateBallCommentary, generateInningsSummary } from './ai.js';
+import {
+  deterministicBallCommentary,
+  deterministicInningsSummary,
+  generateBallCommentary,
+  generateInningsSummary,
+} from './ai.js';
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -137,6 +142,13 @@ export class MatchSimulator {
     this.timer = null;
     this.paused = false;
     this.matchId = config.demoMatchId;
+    this.hasViewersFn = () => true;
+  }
+
+  setHasViewersFn(fn) {
+    if (typeof fn === 'function') {
+      this.hasViewersFn = fn;
+    }
   }
 
   start() {
@@ -155,7 +167,7 @@ export class MatchSimulator {
     this.timer = setInterval(() => {
       if (this.paused) return;
       try {
-        this.recordNextBall(this.matchId);
+        this.recordNextBall(this.matchId, { isAutoTick: true });
       } catch (err) {
         console.error('[simulator] Tick failed:', err.message);
       }
@@ -174,7 +186,8 @@ export class MatchSimulator {
     }
   }
 
-  resetMatch(matchId = this.matchId) {
+  resetMatch(matchId = this.matchId, options = {}) {
+    const { localOnly = false } = options;
     const db = getDb();
     const existing = getMatchRow(db, matchId);
     const metadata = JSON.parse(existing?.metadata_json || '{}');
@@ -207,18 +220,28 @@ export class MatchSimulator {
 
     const match = getMatchRow(db, matchId);
     const scorecard = computeScorecard(match, []);
-    this.pubsub?.publish(matchId, {
-      type: 'reset',
+    this.pubsub?.publish(
       matchId,
-      scorecard,
-      leaderboard: [],
-      tossText,
-    });
+      {
+        type: 'reset',
+        matchId,
+        scorecard,
+        leaderboard: [],
+        tossText,
+      },
+      { localOnly }
+    );
     return scorecard;
   }
 
   recordNextBall(matchId = this.matchId, options = {}) {
-    const { forcedOutcome = null, skipBroadcast = false, skipAi = false } = options;
+    const {
+      forcedOutcome = null,
+      skipBroadcast = false,
+      skipAi = false,
+      isAutoTick = false,
+    } = options;
+    const idleTick = isAutoTick && !this.hasViewersFn(matchId);
     const db = getDb();
     const match = getMatchRow(db, matchId);
     if (!match) {
@@ -231,7 +254,7 @@ export class MatchSimulator {
     // Loop forever on demo match once completed
     if (scorecard.status === 'completed') {
       if (matchId === config.demoMatchId) {
-        this.resetMatch(matchId);
+        this.resetMatch(matchId, { localOnly: idleTick });
         balls = [];
         scorecard = computeScorecard(getMatchRow(db, matchId), balls);
       } else {
@@ -358,34 +381,59 @@ export class MatchSimulator {
     }
 
     // 2. Immediately fan out the ball over WebSocket / Redis Pub/Sub (NEVER waits for AI!)
+    // When no viewer is connected on an auto-tick, publish locally only to preserve Redis quota.
     if (!skipBroadcast && this.pubsub) {
-      this.pubsub.publish(matchId, {
-        type: 'ball',
-        seq: ball.seq,
+      const pubOpts = { localOnly: idleTick };
+      this.pubsub.publish(
         matchId,
-        ball,
-        scorecard: updatedScorecard,
-      });
+        {
+          type: 'ball',
+          seq: ball.seq,
+          matchId,
+          ball,
+          scorecard: updatedScorecard,
+        },
+        pubOpts
+      );
 
       if (predictionResults.length > 0) {
-        this.pubsub.publish(matchId, {
-          type: 'prediction_result',
+        this.pubsub.publish(
           matchId,
-          innings: crease.innings,
-          over: crease.overNum,
-          results: predictionResults,
-        });
-        this.pubsub.publish(matchId, {
-          type: 'leaderboard',
+          {
+            type: 'prediction_result',
+            matchId,
+            innings: crease.innings,
+            over: crease.overNum,
+            results: predictionResults,
+          },
+          pubOpts
+        );
+        this.pubsub.publish(
           matchId,
-          leaderboard: getLeaderboard(db, matchId),
-        });
+          {
+            type: 'leaderboard',
+            matchId,
+            leaderboard: getLeaderboard(db, matchId),
+          },
+          pubOpts
+        );
       }
     }
 
-    // 3. Fire-and-forget AI commentary (M6a: never blocks live feed)
+    // 3. Fire-and-forget AI commentary (M6a: never blocks live feed).
+    // When idle (0 viewers on auto-tick), persist grounded commentary directly without calling Gemini.
     if (!skipAi) {
-      this.enrichCommentaryAsync(matchId, ball);
+      if (idleTick) {
+        const text = deterministicBallCommentary(ball);
+        db.prepare('UPDATE balls SET commentary = ?, commentary_source = ? WHERE match_id = ? AND seq = ?').run(
+          text,
+          'grounded-engine',
+          matchId,
+          ball.seq
+        );
+      } else {
+        this.enrichCommentaryAsync(matchId, ball);
+      }
     }
 
     // 4. G2: Fire-and-forget AI innings summary when an innings ends
@@ -394,7 +442,11 @@ export class MatchSimulator {
         .prepare('SELECT id FROM innings_summaries WHERE match_id = ? AND innings = ?')
         .get(matchId, crease.innings);
       if (!existingSummary) {
-        this.generateInningsSummaryAsync(matchId, updatedInn);
+        if (idleTick) {
+          this.saveDeterministicSummary(matchId, updatedInn);
+        } else {
+          this.generateInningsSummaryAsync(matchId, updatedInn);
+        }
       }
     }
 
@@ -420,6 +472,32 @@ export class MatchSimulator {
       });
     } catch (err) {
       console.warn('[ai-commentary] Failed for seq', ball.seq, err.message);
+    }
+  }
+
+  saveDeterministicSummary(matchId, inn) {
+    try {
+      const summary = deterministicInningsSummary(inn);
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const db = getDb();
+      db.prepare(
+        `INSERT OR IGNORE INTO innings_summaries
+         (id, match_id, innings, batting_team, score_line, headline, highlights_json, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        matchId,
+        inn.innings,
+        inn.battingTeam.name,
+        inn.scoreLine,
+        summary.headline,
+        JSON.stringify(summary.highlights),
+        summary.source,
+        now
+      );
+    } catch (err) {
+      console.warn('[ai-summary] Idle save failed for innings', inn.innings, err.message);
     }
   }
 
